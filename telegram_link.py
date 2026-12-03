@@ -1,0 +1,163 @@
+# -*- coding: utf-8 -*-
+"""
+Atiende al bot de Telegram (sin servidor: se corre cada pocos minutos desde
+GitHub Actions y lee los mensajes pendientes con getUpdates).
+
+Personas:
+  /start <token>   vincula el chat con la cuenta (el token viene del boton de la landing)
+  /pausar          deja de recibir avisos
+  /reanudar        vuelve a recibir (solo avisos nuevos, no los de mientras estaba en pausa)
+  /feedback <texto> manda una opinion (cualquier mensaje sin comando tambien cuenta)
+  Botones 👍/👎 en cada aviso: se guardan como votos
+  /borrarme        borra su cuenta y sus datos
+  /ayuda
+Administradora (chat de ADMIN_CHAT_ID):
+  /stats           numeros de la beta (lista de espera, activas, visitas)
+  /pendientes      lista la lista de espera
+  /invitar <id> [etiqueta]   crea la invitacion y devuelve el link para reenviar
+"""
+import html
+import os
+import re
+
+HELP = (
+    "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
+    "/feedback: contarme qué mejorarías (o escribime cualquier mensaje)\n"
+    "/borrarme: borrar mi cuenta y mis datos\n/ayuda: este mensaje"
+)
+WELCOME = (
+    "Listo, quedaste vinculada/o. 🎉\n\nDesde ahora te aviso por acá apenas aparezca un piso "
+    "nuevo que encaje con tus filtros (y si baja de precio). Cada aviso trae el link directo "
+    "a la web de la inmobiliaria.\n\n" + HELP
+)
+
+
+def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
+    """send_invite(email, name, link): envia la invitacion por mail (o None si no hay SMTP)."""
+    cb = update.get("callback_query")
+    if cb:
+        return handle_vote(db, tg, cb)
+    msg = update.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    text = (msg.get("text") or "").strip()
+    if chat_id is None or not text:
+        return
+    cmd, _, arg = text.partition(" ")
+    cmd = cmd.split("@")[0].lower()
+    arg = arg.strip()
+
+    def reply(t):
+        tg.send(chat_id, t, preview=False)
+
+    if cmd == "/start":
+        if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", arg or ""):
+            reply("Hola 👋 Para activar los avisos necesitás entrar con tu link de invitación y "
+                  "tocar el botón de Telegram.")
+            return
+        user = db.user_by_link_token(arg)
+        if not user:
+            reply("Ese link no es válido o ya venció. Pedí uno nuevo.")
+            return
+        db.link_user(user["id"], chat_id, db.max_event_id(), first=not user.get("linked_at"))
+        reply(WELCOME)
+        return
+
+    me = db.user_by_chat(chat_id)
+    if cmd == "/ayuda":
+        reply(HELP)
+    elif cmd == "/pausar" and me:
+        db.set_status(me["id"], "paused")
+        reply("Pausado. Con /reanudar volvés a recibir avisos.")
+    elif cmd == "/reanudar" and me:
+        db.link_user(me["id"], chat_id, db.max_event_id())
+        reply("Reanudado. Vas a recibir los pisos que aparezcan desde ahora.")
+    elif cmd == "/feedback" and me:
+        if arg:
+            save_feedback(db, tg, me, arg, admin_chat_id)
+            reply("¡Gracias! Me llegó tu mensaje. 🙌")
+        else:
+            reply("Escribime tu opinión después del comando, o directamente como mensaje común.")
+    elif cmd == "/borrarme" and me:
+        db.delete_user(me["id"])
+        reply("Listo, borré tu cuenta y tus datos.")
+    elif cmd in ("/pendientes", "/invitar", "/stats") and str(chat_id) == str(admin_chat_id):
+        if cmd == "/stats":
+            st = db.stats()
+            st = {**st, **db.feedback_summary()}
+            reply("\n".join(f"{k}: {v}" for k, v in st.items()))
+        elif cmd == "/pendientes":
+            rows = db.waitlist_pending()
+            reply("\n".join(f"#{w['id']} {w['name']} ({w['email']}): {(w.get('looking_for') or '')[:80]}"
+                            for w in rows) or "No hay nadie en la lista de espera.")
+        else:
+            wid, _, tag = arg.partition(" ")
+            w = db.waitlist_get(wid) if wid.isdigit() else None
+            if not w:
+                reply("Uso: /invitar <id> [etiqueta]")
+                return
+            user = db.create_user(w["name"], w["email"], tag.strip() or None, w["id"],
+                                  newsletter=bool(w.get("newsletter")))
+            link = f"{landing_url}?c={user['code']}"
+            sent = False
+            if send_invite:
+                try:
+                    send_invite(w["email"], w["name"], link)
+                    sent = True
+                except Exception as e:  # el mail nunca debe perder la invitacion
+                    print(f"[link] no se pudo mandar el mail a {w['email']}: {e}")
+            if sent:
+                reply(f"Invitación enviada por mail a {w['name']} ({w['email']}).\nPor si querés reenviarla vos:\n{link}")
+            else:
+                reply(f"No pude mandar el mail (o no hay SMTP configurado). Invitación para {w['name']}, reenviala vos:\n{link}")
+    elif me and not text.startswith("/"):  # texto libre de una persona vinculada = feedback
+        save_feedback(db, tg, me, text, admin_chat_id)
+        reply("¡Gracias! Me llegó tu mensaje. 🙌")
+    else:
+        reply("No entendí. " + HELP)
+
+
+def save_feedback(db, tg, user, text, admin_chat_id):
+    text = text[:2000]
+    db.add_feedback(user["id"], "text", message=text)
+    if admin_chat_id:
+        tg.send(admin_chat_id, f"💬 Feedback de {html.escape(user.get('name') or '?')} (#{user['id']}):\n"
+                               f"{html.escape(text)}")
+
+
+def handle_vote(db, tg, cb):
+    """Botones 👍/👎 de los avisos: callback_data = v:up:<id evento> o v:dn:<id evento>."""
+    m = re.fullmatch(r"v:(up|dn):(\d{1,18})", cb.get("data") or "")
+    chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
+    me = db.user_by_chat(chat_id) if chat_id is not None and m else None
+    if me:
+        db.add_feedback(me["id"], "vote_up" if m.group(1) == "up" else "vote_down", event_id=int(m.group(2)))
+    tg.answer_callback(cb.get("id"), "¡Gracias por tu voto!" if me else "")
+
+
+def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None):
+    offset = int(db.kv_get("tg_offset") or 0)
+    updates = tg.get_updates(offset)
+    for u in updates:
+        try:
+            handle_update(db, tg, u, admin_chat_id or os.environ.get("TELEGRAM_CHAT_ID"), landing_url, send_invite)
+        except Exception as e:  # un mensaje raro no puede trabar la cola
+            print(f"[link] error con update {u.get('update_id')}: {e}")
+        offset = max(offset, u["update_id"] + 1)
+    if updates:
+        db.kv_set("tg_offset", offset)
+    return len(updates)
+
+
+if __name__ == "__main__":
+    from config import TELEGRAM_BOT_TOKEN
+    import mailer
+    from db import SupabaseDB
+    from tg import Telegram
+
+    db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    n = process_updates(db, Telegram(TELEGRAM_BOT_TOKEN),
+                        landing_url=os.environ.get("LANDING_URL", ""),
+                        send_invite=mailer.send_invite if mailer.configured() else None)
+    print(f"[link] {n} mensajes procesados")
+    from survey import send_surveys
+    print(f"[link] {send_surveys(db, tg)} encuestas enviadas")

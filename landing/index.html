@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Alerta de pisos BCN</title>
+<meta name="description" content="Te aviso por Telegram apenas se publica un piso nuevo en Barcelona que encaja con lo que buscás.">
+<style>
+  :root {
+    --bg: #faf8f5; --surface: #ffffff; --ink: #1d1b19; --muted: #6b665f; --line: #e7e2da;
+    --accent: #e8552d; --accent-ink: #ffffff; --accent-soft: #fdeee9; --ok: #1f7a4d; --err: #b3261e;
+    --radius: 14px; --shadow: 0 1px 2px rgba(29,27,25,.06), 0 8px 24px rgba(29,27,25,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141312; --surface: #1d1b19; --ink: #f3efe9; --muted: #a39d94; --line: #2e2b27;
+            --accent: #ff7a50; --accent-ink: #1a0f0a; --accent-soft: #2b1b15; --ok: #5bd18f; --err: #ff8a80;
+            --shadow: none; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5;
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 64px; }
+  .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 32px; }
+  .brand .name { font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
+  .brand a { color: var(--muted); font-size: 14px; text-decoration: none; border-bottom: 1px solid var(--line); }
+  .brand a:hover { color: var(--accent); border-color: var(--accent); }
+  .note { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin: 0 0 22px; }
+  .byline { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+  .byline .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+                    display: grid; place-items: center; font-weight: 700; font-family: ui-serif, Georgia, serif; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
+  h1 { font-family: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700;
+       font-size: clamp(30px, 8vw, 42px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 14px; }
+  h2 { font-size: 18px; margin: 0 0 4px; letter-spacing: -.01em; }
+  p { margin: 0 0 12px; }
+  .lead { font-size: 18px; color: var(--muted); margin-bottom: 24px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+          padding: 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  input[type=text], input[type=email], input[type=number], textarea {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; min-height: 46px; }
+  textarea { min-height: 96px; resize: vertical; }
+  input:focus, textarea:focus, button:focus-visible, a:focus-visible, summary:focus-visible {
+    outline: 3px solid var(--accent-soft); border-color: var(--accent); outline-offset: 0; }
+  .field { margin-bottom: 16px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+  button, .btn { appearance: none; border: 0; cursor: pointer; font: inherit; font-weight: 600; text-decoration: none;
+    background: var(--accent); color: var(--accent-ink); border-radius: 12px; padding: 14px 18px; min-height: 48px;
+    width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+  button:disabled { opacity: .55; cursor: default; }
+  .btn.ghost, button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .check { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; font-size: 15px; margin: 0; padding: 7px 0; cursor: pointer; }
+  .check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { width: auto; min-height: 40px; padding: 8px 14px; font-weight: 500; font-size: 14px; background: var(--bg);
+          color: var(--ink); border: 1px solid var(--line); border-radius: 999px; }
+  .chip[aria-pressed=true] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+  details.district { border-top: 1px solid var(--line); }
+  details.district:first-of-type { border-top: 0; }
+  details.district summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 0; font-weight: 600; min-height: 48px; }
+  details.district summary::-webkit-details-marker { display: none; }
+  details.district summary .count { font-weight: 500; font-size: 13px; color: var(--muted); }
+  details.district .barrios { padding: 0 0 12px 4px; }
+  .msg { padding: 12px 14px; border-radius: 10px; font-size: 15px; margin-bottom: 14px; }
+  .msg.err { background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); }
+  .msg.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+  .steps { display: flex; gap: 8px; margin-bottom: 20px; font-size: 13px; color: var(--muted); }
+  .steps span { flex: 1; padding-top: 8px; border-top: 3px solid var(--line); }
+  .steps span.on { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+  .summary { display: grid; gap: 8px; margin: 12px 0 16px; }
+  .summary div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; font-size: 15px; }
+  .summary b { text-align: right; font-weight: 600; }
+  .spin { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  [hidden] { display: none !important; }
+  footer { margin-top: 28px; }
+  footer details { font-size: 14px; color: var(--muted); }
+  footer summary { cursor: pointer; font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><span class="name"><span class="dot" aria-hidden="true"></span><span id="app-name">Alerta de pisos BCN</span></span><a id="ig-link" href="https://instagram.com/luliienbarcelona" target="_blank" rel="noopener">@luliienbarcelona</a></div>
+
+  <!-- Cargando -->
+  <section id="view-loading" aria-live="polite"><div class="spin" role="status" aria-label="Cargando"></div></section>
+
+  <!-- Sin invitación: lista de espera -->
+  <section id="view-waitlist" hidden>
+    <div class="byline"><span class="avatar" aria-hidden="true">L</span><span>Hecho por Luli, una argentina en Barcelona</span></div>
+    <h1>Enterate primera/o de los pisos nuevos en Barcelona.</h1>
+    <p class="lead">Rastreo las webs de las inmobiliarias y te aviso por Telegram apenas sale un piso que encaja con lo que buscás, con el link directo para escribirles. Estoy en beta cerrada: dejá tus datos y te mando tu acceso por mail.</p>
+    <p class="note"><b>Es gratis.</b> A cambio te pido tu opinión: los avisos traen botones 👍/👎 y te voy a preguntar qué mejorarías. Con eso la herramienta se va armando entre todas.</p>
+    <form id="waitlist-form" class="card" novalidate>
+      <div id="waitlist-error" class="msg err" hidden></div>
+      <div class="field"><label for="w-name">Nombre</label><input id="w-name" type="text" autocomplete="given-name" maxlength="120" required></div>
+      <div class="field"><label for="w-email">Email</label><input id="w-email" type="email" autocomplete="email" maxlength="200" required></div>
+      <div class="field"><label for="w-looking">¿Qué buscás? (barrio, presupuesto, qué necesitás)</label><textarea id="w-looking" maxlength="1000" placeholder="Ej: 2 habitaciones en Gràcia o Poblenou, hasta 1.600 €, con mascota"></textarea></div>
+      <label class="check"><input id="w-consent" type="checkbox"><span>Acepto que guarden mis datos para contactarme sobre esta beta. Puedo pedir que los borren cuando quiera.</span></label>
+      <label class="check"><input id="w-news" type="checkbox"><span>Opcional: quiero recibir novedades y alguna encuesta corta para mejorar la herramienta.</span></label>
+      <div style="height:12px"></div>
+      <button type="submit" id="w-submit">Quiero entrar a la beta</button>
+    </form>
+  </section>
+
+  <section id="view-waitlist-done" hidden>
+    <h1>¡Listo, estás en la lista!</h1>
+    <p class="lead">Voy sumando gente de a tandas. Cuando te toque, te llega un mail con tu acceso personal (revisá también la casilla de spam). Mientras tanto no tenés que hacer nada.</p>
+  </section>
+
+  <!-- Código inválido -->
+  <section id="view-invalid" hidden>
+    <h1>Este link no es válido.</h1>
+    <p class="lead">Puede que esté mal copiado o que ya no esté activo. Si te lo pasaron, pedí uno nuevo.</p>
+    <a class="btn ghost" id="go-waitlist" href="./">Anotarme en la lista de espera</a>
+  </section>
+
+  <!-- Paso 1: filtros -->
+  <section id="view-setup" hidden>
+    <div class="steps" aria-hidden="true"><span class="on">1. Qué buscás</span><span>2. Telegram</span></div>
+    <h1 id="setup-title">¿Qué buscás?</h1>
+    <p class="lead">Te aviso solo de los pisos que encajan. Si un anuncio no dice el precio, los m² o el barrio exacto, igual te lo mando para que lo veas.</p>
+    <form id="setup-form" novalidate>
+      <div id="setup-error" class="msg err" hidden></div>
+
+      <div class="card">
+        <h2>Zonas</h2>
+        <p class="muted">Dejá todo sin marcar para recibir avisos de toda Barcelona.</p>
+        <div class="chips" id="presets"></div>
+        <div id="districts"></div>
+      </div>
+
+      <div class="card">
+        <h2>Precio y tamaño</h2>
+        <div class="row" style="margin-top:12px">
+          <div class="field"><label for="f-max">Precio máximo (€/mes)</label><input id="f-max" type="number" inputmode="numeric" min="0" step="50" placeholder="1600"></div>
+          <div class="field"><label for="f-min">Precio mínimo (opcional)</label><input id="f-min" type="number" inputmode="numeric" min="0" step="50"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="f-m2">Metros mínimos</label><input id="f-m2" type="number" inputmode="numeric" min="0" step="5" placeholder="50"></div>
+          <div class="field"><label for="f-beds">Habitaciones mínimas</label><input id="f-beds" type="number" inputmode="numeric" min="0" max="10" placeholder="2"></div>
+        </div>
+        <label class="check"><input id="f-pets" type="checkbox"><span>Tengo mascota (no me avises de los que dicen "no mascotas")</span></label>
+        <label class="check"><input id="f-drops" type="checkbox" checked><span>Avisarme también cuando un piso baja de precio</span></label>
+      </div>
+
+      <label class="check" id="consent-row"><input id="f-consent" type="checkbox"><span>Acepto que guarden mi nombre, email y filtros para enviarme estos avisos. Puedo borrar mi cuenta cuando quiera con /borrarme en el bot.</span></label>
+      <div style="height:14px"></div>
+      <button type="submit" id="setup-submit">Guardar y seguir</button>
+    </form>
+  </section>
+
+  <!-- Paso 2: Telegram -->
+  <section id="view-telegram" hidden>
+    <div class="steps" aria-hidden="true"><span>1. Qué buscás</span><span class="on">2. Telegram</span></div>
+    <h1>Conectá Telegram.</h1>
+    <p class="lead">Es donde te llegan los avisos. Toca el botón, se abre el bot y apretá <b>Start</b>.</p>
+    <div class="card">
+      <a class="btn" id="tg-button" href="#" target="_blank" rel="noopener">Abrir Telegram</a>
+      <p class="muted" style="margin-top:12px">La confirmación puede tardar unos minutos. Esta página se actualiza sola cuando quedes vinculada/o.</p>
+      <div id="tg-wait" style="display:none;align-items:center;gap:10px" aria-live="polite"><div class="spin"></div><span class="muted">Esperando tu Start…</span></div>
+    </div>
+    <div class="card">
+      <h2>Tus filtros</h2>
+      <div class="summary" id="summary"></div>
+      <button class="ghost" id="edit-filters" type="button" hidden>Editar filtros</button>
+      <p class="muted" id="locked-note" hidden>Para cambiar tus filtros, avisame y los actualizo.</p>
+    </div>
+  </section>
+
+  <section id="view-done" hidden>
+    <h1>¡Listo! Ya estás recibiendo avisos.</h1>
+    <p class="lead">Cuando aparezca un piso que encaje con lo que buscás, te llega por Telegram con el link a la inmobiliaria. Podés pausar los avisos con /pausar en el bot.</p>
+    <div class="card"><h2>Tus filtros</h2><div class="summary" id="summary-done"></div></div>
+  </section>
+
+  <footer>
+    <details id="privacy">
+      <summary>Privacidad</summary>
+      <p>Guardo tu nombre, email, filtros de búsqueda y tu identificador de Telegram, solo para enviarte estos avisos y mejorar la beta. No los comparto ni los vendo. Tampoco uso cookies de seguimiento: solo cuento visitas anónimas a esta página. Podés borrar tu cuenta y todos tus datos cuando quieras escribiendo /borrarme al bot<span id="contact-line"></span>.</p>
+      <p>Los avisos llevan directamente a la web de cada inmobiliaria: no copio sus fotos ni sus textos.</p>
+    </details>
+  </footer>
+</main>
+
+<script src="config.js"></script>
+<script src="barrios.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

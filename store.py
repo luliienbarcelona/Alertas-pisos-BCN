@@ -1,0 +1,113 @@
+# -*- coding: utf-8 -*-
+"""
+Donde se guardan los anuncios y los "eventos" (anuncio nuevo / bajo de
+precio). Dos implementaciones con la misma interfaz:
+
+- SupabaseStore: la de verdad (Postgres de Supabase via su API REST).
+- FileStore: un JSON local, solo para desarrollo y tests.
+
+get_store() elige segun las variables de entorno SUPABASE_URL y
+SUPABASE_SERVICE_KEY. La service key es secreta: va en GitHub Secrets, nunca
+en el codigo ni en la landing.
+
+Interfaz:
+    fetch_known()  -> {key: {"price": float|None, "source": str}}
+    write(rows, events)   rows: anuncios nuevos o con precio cambiado (upsert)
+                          events: [{listing_key, kind, price, prev_price, silent}]
+"""
+import json
+import os
+import time
+
+import requests
+
+from db import auth_headers
+
+# Todas las filas de listings deben tener exactamente estas claves
+# (PostgREST rechaza inserts masivos con claves distintas).
+LISTING_COLUMNS = (
+    "key", "source", "url", "zone", "district", "barrio", "title", "price",
+    "prev_price", "m2", "beds", "rental_type", "pets_status", "needs_review",
+    "hidden_reason",
+)
+EVENT_COLUMNS = ("listing_key", "kind", "price", "prev_price", "silent")
+
+
+class FileStore:
+    def __init__(self, path="local_store.json"):
+        self.path = path
+        self.data = {"listings": {}, "events": [], "next_event_id": 1}
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                self.data = json.load(f)
+
+    def fetch_known(self):
+        return {k: {"price": v.get("price"), "source": v.get("source")}
+                for k, v in self.data["listings"].items()}
+
+    def write(self, rows, events):
+        for r in rows:
+            self.data["listings"][r["key"]] = dict(r)
+        for e in events:
+            e = dict(e)
+            e["id"] = self.data["next_event_id"]
+            self.data["next_event_id"] += 1
+            e["created_at"] = time.time()
+            self.data["events"].append(e)
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=1)
+
+
+class SupabaseStore:
+    PAGE = 1000
+    CHUNK = 400
+
+    def __init__(self, url, service_key, session=None):
+        self.base = url.rstrip("/") + "/rest/v1"
+        self.http = session or requests.Session()
+        self.headers = {**auth_headers(service_key), "Content-Type": "application/json"}
+
+    def _check(self, resp, what):
+        if resp.status_code >= 300:
+            raise RuntimeError(f"Supabase {what}: {resp.status_code} {resp.text[:300]}")
+
+    def fetch_known(self):
+        known, start = {}, 0
+        while True:
+            resp = self.http.get(
+                f"{self.base}/listings",
+                params={"select": "key,price,source", "order": "key"},
+                headers={**self.headers, "Range-Unit": "items",
+                         "Range": f"{start}-{start + self.PAGE - 1}"},
+                timeout=30,
+            )
+            self._check(resp, "leer listings")
+            page = resp.json()
+            for r in page:
+                known[r["key"]] = {"price": r.get("price"), "source": r.get("source")}
+            if len(page) < self.PAGE:
+                return known
+            start += self.PAGE
+
+    def _post(self, table, rows, upsert, what):
+        headers = dict(self.headers)
+        headers["Prefer"] = ("resolution=merge-duplicates,return=minimal" if upsert
+                             else "return=minimal")
+        for i in range(0, len(rows), self.CHUNK):
+            resp = self.http.post(f"{self.base}/{table}", json=rows[i:i + self.CHUNK],
+                                  headers=headers, timeout=60)
+            self._check(resp, what)
+
+    def write(self, rows, events):
+        # Primero los anuncios (los eventos los referencian).
+        self._post("listings", rows, True, "guardar listings")
+        self._post("events", events, False, "guardar events")
+
+
+def get_store():
+    url = os.environ.get("SUPABASE_URL", "")
+    key = os.environ.get("SUPABASE_SERVICE_KEY", "")
+    if url and key:
+        return SupabaseStore(url, key)
+    print("[store] Sin SUPABASE_URL/SUPABASE_SERVICE_KEY: usando local_store.json (solo desarrollo).")
+    return FileStore()

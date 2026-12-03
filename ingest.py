@@ -1,0 +1,85 @@
+# -*- coding: utf-8 -*-
+"""
+Recibe los anuncios que trajo un scraper (sin ningun filtro de usuario),
+les hace el control de calidad, y registra en la base los nuevos y las
+bajas de precio como "eventos" para que notify_users.py los reparta.
+
+Carga silenciosa: si una fuente es nueva (todavia no tiene ningun anuncio
+en la base), sus anuncios se guardan pero sus eventos se marcan "silent":
+nadie recibe aviso de los pisos que ya estaban publicados cuando sumamos esa
+inmobiliaria. Asi nadie se entera de que se agrego una agencia.
+"""
+from dedupe import listing_key
+from quality import classify
+from store import LISTING_COLUMNS, EVENT_COLUMNS
+
+
+def _row(listing, key, prev_price=None):
+    row = {
+        "key": key,
+        "source": listing.get("source"),
+        "url": listing.get("url"),
+        "zone": listing.get("zone"),
+        "district": listing.get("district"),
+        "barrio": listing.get("barrio"),
+        "title": (listing.get("title") or "")[:300],
+        "price": listing.get("price"),
+        "prev_price": prev_price,
+        "m2": listing.get("m2"),
+        "beds": listing.get("beds"),
+        "rental_type": listing.get("rental_type"),
+        "pets_status": listing.get("pets_status"),
+        "needs_review": bool(listing.get("needs_review")),
+        "hidden_reason": listing.get("hidden_reason"),
+    }
+    assert set(row) == set(LISTING_COLUMNS)
+    return row
+
+
+def _event(key, kind, price, prev_price, silent):
+    ev = {"listing_key": key, "kind": kind, "price": price,
+          "prev_price": prev_price, "silent": silent}
+    assert set(ev) == set(EVENT_COLUMNS)
+    return ev
+
+
+def ingest(listings, store):
+    """Devuelve un resumen {nuevos, bajas, ocultos, silenciosos, new_keys}."""
+    known = store.fetch_known()
+    known_sources = {v["source"] for v in known.values()}
+    new_sources = {l.get("source") for l in listings} - known_sources
+
+    rows, events = {}, []
+    summary = {"nuevos": 0, "bajas": 0, "ocultos": 0, "silenciosos": 0}
+    new_keys = set()
+
+    for listing in listings:
+        classify(listing)
+        key = listing_key(listing)
+        hidden = listing["hidden_reason"] is not None
+        price = listing.get("price")
+
+        if key in rows:
+            continue  # repetido dentro de la misma corrida
+
+        if key not in known:
+            rows[key] = _row(listing, key)
+            if hidden:
+                summary["ocultos"] += 1
+                continue
+            silent = listing.get("source") in new_sources
+            events.append(_event(key, "new", price, None, silent))
+            new_keys.add(key)
+            summary["silenciosos" if silent else "nuevos"] += 1
+            continue
+
+        prev = known[key]["price"]
+        if (not hidden and price is not None and prev is not None and price < prev):
+            rows[key] = _row(listing, key, prev_price=prev)
+            events.append(_event(key, "price_drop", price, prev, False))
+            summary["bajas"] += 1
+
+    if rows or events:
+        store.write(list(rows.values()), events)
+    summary["new_keys"] = new_keys
+    return summary

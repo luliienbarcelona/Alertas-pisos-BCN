@@ -1,0 +1,147 @@
+import unittest
+from db import MemoryDB
+from notify_users import deliver_pending
+from telegram_link import handle_update, process_updates
+
+class FakeTG:
+    def __init__(self, results=None): self.sent=[]; self.results=list(results or [])
+    def send(self, chat, text, preview=False, buttons=None):
+        r = self.results.pop(0) if self.results else "ok"
+        if r=="ok": self.sent.append((chat,text)); self.buttons = getattr(self, "buttons", []) + [buttons]
+        return r
+    def answer_callback(self, cid, text=""): self.answered = getattr(self, "answered", []) + [(cid, text)]
+    def get_updates(self, offset=0): return self.updates
+
+L = lambda **k: dict(dict(zone="El Poblenou", district="Sant Martí", barrio="El Poblenou", price=1500, m2=60, beds=2,
+    pets_status="unspecified", hidden_reason=None, source="A", url="https://a/1", rental_type="unknown"), **k)
+
+class Notify(unittest.TestCase):
+    def test_counts(self):
+        db=MemoryDB(); tg=FakeTG()
+        db.add_user(status="active", telegram_chat_id=1, filters={"max_price":1600})
+        db.add_user(status="active", telegram_chat_id=2, filters={"max_price":1000})
+        db.add_event(L()); db.add_event(L(url="https://a/2", price=900))
+        deliver_pending(db,tg,sleep=lambda x:None)
+        self.assertEqual(len(tg.sent),3)
+        tg.sent.clear(); deliver_pending(db,tg,sleep=lambda x:None)
+        self.assertEqual(tg.sent,[])                              # sin duplicados
+    def test_retry_releases_cursor(self):
+        db=MemoryDB(); u=db.add_user(status="active", telegram_chat_id=1)
+        db.add_event(L()); db.add_event(L(url="https://a/2"))
+        tg=FakeTG(["ok","retry"])
+        s=deliver_pending(db,tg,sleep=lambda x:None)
+        self.assertEqual((s["enviados"],s["reintentos"]),(1,1))
+        self.assertEqual(db.users[u["id"]]["cursor_event_id"],1)  # reintenta el 2
+        deliver_pending(db,tg,sleep=lambda x:None)
+        self.assertEqual(len(tg.sent),2)
+    def test_blocked_pauses(self):
+        db=MemoryDB(); u=db.add_user(status="active", telegram_chat_id=1)
+        db.add_event(L())
+        deliver_pending(db,FakeTG(["blocked"]),sleep=lambda x:None)
+        self.assertEqual(db.users[u["id"]]["status"],"paused")
+    def test_claim_race(self):
+        db=MemoryDB(); u=db.add_user(status="active", telegram_chat_id=1)
+        db.add_event(L())
+        self.assertTrue(db.claim(u["id"],0,1)); self.assertFalse(db.claim(u["id"],0,1))
+    def test_hidden_not_sent(self):
+        db=MemoryDB(); tg=FakeTG(); db.add_user(status="active", telegram_chat_id=1)
+        db.add_event(L(hidden_reason="non_housing")); deliver_pending(db,tg,sleep=lambda x:None)
+        self.assertEqual(tg.sent,[])
+
+class Link(unittest.TestCase):
+    def upd(self, chat, text): return {"update_id": 5, "message": {"chat":{"id":chat}, "text": text}}
+    def test_start_links_without_flood(self):
+        db=MemoryDB(); tg=FakeTG(); db.add_event(L()); db.add_event(L(url="x"))
+        u=db.add_user(link_token="tok_abcdefgh12")
+        handle_update(db,tg,self.upd(77,"/start tok_abcdefgh12"),None,"https://l")
+        self.assertEqual((db.users[u["id"]]["status"],db.users[u["id"]]["telegram_chat_id"],db.users[u["id"]]["cursor_event_id"]),("active",77,2))
+        self.assertIn("vinculad", tg.sent[0][1])
+    def test_bad_token(self):
+        db=MemoryDB(); tg=FakeTG()
+        handle_update(db,tg,self.upd(77,"/start nopenopenope"),None,"https://l")
+        self.assertIn("no es válido", tg.sent[0][1])
+    def test_pause_resume_delete(self):
+        db=MemoryDB(); tg=FakeTG(); u=db.add_user(status="active", telegram_chat_id=9)
+        handle_update(db,tg,self.upd(9,"/pausar"),None,""); self.assertEqual(db.users[u["id"]]["status"],"paused")
+        handle_update(db,tg,self.upd(9,"/reanudar"),None,""); self.assertEqual(db.users[u["id"]]["status"],"active")
+        handle_update(db,tg,self.upd(9,"/borrarme"),None,""); self.assertNotIn(u["id"],db.users)
+    def test_admin_only(self):
+        db=MemoryDB(); tg=FakeTG(); db.waitlist[1]={"id":1,"name":"Ana","email":"a@x.com","looking_for":"2 hab","invited":False}
+        handle_update(db,tg,self.upd(5,"/pendientes"),"99","https://l")
+        self.assertIn("No entendí", tg.sent[0][1])                # no admin
+        tg.sent.clear()
+        handle_update(db,tg,self.upd(99,"/pendientes"),"99","https://l"); self.assertIn("Ana", tg.sent[0][1])
+        handle_update(db,tg,self.upd(99,"/invitar 1 ig-story"),"99","https://l")
+        self.assertIn("https://l?c=", tg.sent[-1][1]); self.assertTrue(db.waitlist[1]["invited"])
+    def test_offset(self):
+        db=MemoryDB(); tg=FakeTG(); tg.updates=[self.upd(1,"/ayuda")]
+        process_updates(db,tg,"1","")
+        self.assertEqual(db.kv_get("tg_offset"),"6")
+
+if __name__=="__main__": unittest.main()
+
+
+class Invite(unittest.TestCase):
+    def setUp(self):
+        self.db = MemoryDB(); self.tg = FakeTG()
+        self.db.waitlist[1] = {"id": 1, "name": "Ana Pérez", "email": "ana@x.com", "looking_for": "", "invited": False, "newsletter": True}
+    def upd(self, text): return {"update_id": 1, "message": {"chat": {"id": 99}, "text": text}}
+    def test_invite_sends_mail_and_keeps_newsletter(self):
+        sent = []
+        handle_update(self.db, self.tg, self.upd("/invitar 1 ig-story"), "99", "https://l", send_invite=lambda *a: sent.append(a))
+        self.assertEqual(sent[0][0], "ana@x.com"); self.assertIn("https://l?c=", sent[0][2])
+        self.assertIn("Invitación enviada", self.tg.sent[-1][1])
+        self.assertTrue(self.db.users[1]["newsletter"])
+    def test_invite_mail_failure_falls_back_to_link(self):
+        def boom(*a): raise RuntimeError("smtp caído")
+        handle_update(self.db, self.tg, self.upd("/invitar 1"), "99", "https://l", send_invite=boom)
+        self.assertIn("No pude mandar el mail", self.tg.sent[-1][1]); self.assertIn("https://l?c=", self.tg.sent[-1][1])
+        self.assertTrue(self.db.waitlist[1]["invited"])
+    def test_invite_without_smtp(self):
+        handle_update(self.db, self.tg, self.upd("/invitar 1"), "99", "https://l")
+        self.assertIn("reenviala vos", self.tg.sent[-1][1])
+
+
+class Feedback(unittest.TestCase):
+    def setUp(self):
+        self.db = MemoryDB(); self.tg = FakeTG()
+        self.u = self.db.add_user(name="Ana", telegram_chat_id=5, status="active")
+    def msg(self, text, chat=5): return {"update_id": 1, "message": {"chat": {"id": chat}, "text": text}}
+    def test_alerts_carry_vote_buttons(self):
+        self.db.add_event(L())
+        deliver_pending(self.db, self.tg, sleep=lambda s: None)
+        self.assertEqual(self.tg.buttons[-1][0][0][1], "v:up:1"); self.assertEqual(self.tg.buttons[-1][0][1][1], "v:dn:1")
+    def test_vote(self):
+        cb = {"id": "c1", "data": "v:dn:7", "message": {"chat": {"id": 5}}}
+        handle_update(self.db, self.tg, {"update_id": 1, "callback_query": cb}, "99", "https://l")
+        self.assertEqual(self.db.feedback[-1]["kind"], "vote_down"); self.assertEqual(self.db.feedback[-1]["event_id"], 7)
+        self.assertEqual(self.tg.answered[-1][0], "c1")
+    def test_vote_from_stranger_or_garbage_is_ignored(self):
+        for cb in ({"id": "c", "data": "v:up:1", "message": {"chat": {"id": 404}}},
+                   {"id": "c", "data": "hack", "message": {"chat": {"id": 5}}}):
+            handle_update(self.db, self.tg, {"update_id": 1, "callback_query": cb}, "99", "https://l")
+        self.assertEqual(self.db.feedback, [])
+    def test_feedback_command_and_free_text_reach_admin(self):
+        handle_update(self.db, self.tg, self.msg("/feedback Falta Sants <b>"), "99", "https://l")
+        handle_update(self.db, self.tg, self.msg("me encantó"), "99", "https://l")
+        self.assertEqual([f["message"] for f in self.db.feedback], ["Falta Sants <b>", "me encantó"])
+        admin = [t for c, t in self.tg.sent if c == "99"]
+        self.assertEqual(len(admin), 2); self.assertIn("&lt;b&gt;", admin[0])
+    def test_unlinked_person_free_text_is_not_feedback(self):
+        handle_update(self.db, self.tg, self.msg("hola", chat=777), "99", "https://l")
+        self.assertEqual(self.db.feedback, [])
+    def test_survey_after_7_days_only_once(self):
+        from datetime import datetime, timedelta, timezone
+        from survey import send_surveys
+        self.u["linked_at"] = datetime.now(timezone.utc) - timedelta(days=8)
+        new = self.db.add_user(name="Bea", telegram_chat_id=6, status="active")
+        new["linked_at"] = datetime.now(timezone.utc) - timedelta(days=2)
+        self.assertEqual(send_surveys(self.db, self.tg), 1)
+        self.assertEqual(send_surveys(self.db, self.tg), 0)
+        self.assertEqual(self.tg.sent[-1][0], 5)
+    def test_start_sets_linked_at_once(self):
+        u = self.db.add_user(name="Cris", link_token="tok12345678")
+        handle_update(self.db, self.tg, self.msg("/start tok12345678", chat=8), "99", "https://l")
+        first = self.db.users[u["id"]]["linked_at"]
+        handle_update(self.db, self.tg, self.msg("/start tok12345678", chat=8), "99", "https://l")
+        self.assertEqual(self.db.users[u["id"]]["linked_at"], first)

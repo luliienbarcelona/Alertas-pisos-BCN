@@ -1,0 +1,252 @@
+# -*- coding: utf-8 -*-
+"""
+Acceso a la base para usuarios, eventos y estado del bot.
+
+SupabaseDB habla con la API REST de Supabase (PostgREST) con la service key.
+MemoryDB es una version en memoria con la misma interfaz, para los tests.
+"""
+import copy
+from datetime import datetime, timedelta, timezone
+import secrets
+
+import requests
+
+
+def auth_headers(key):
+    """Las claves nuevas de Supabase (sb_secret_..., sb_publishable_...) viajan
+    solo en el header apikey; las viejas (JWT) tambien en Authorization."""
+    if key.startswith("sb_"):
+        return {"apikey": key}
+    return {"apikey": key, "Authorization": f"Bearer {key}"}
+
+
+def new_code():
+    # Codigo de invitacion corto y facil de tipear (sin 0/O/1/l/I).
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    return "".join(secrets.choice(alphabet) for _ in range(8))
+
+
+def new_token():
+    return secrets.token_urlsafe(12)  # 16 caracteres, valido como payload de /start
+
+
+class SupabaseDB:
+    def __init__(self, url, service_key, session=None):
+        self.base = url.rstrip("/") + "/rest/v1"
+        self.http = session or requests.Session()
+        self.headers = {**auth_headers(service_key), "Content-Type": "application/json"}
+
+    def _req(self, method, table, params=None, body=None, prefer=None):
+        headers = dict(self.headers)
+        if prefer:
+            headers["Prefer"] = prefer
+        resp = self.http.request(method, f"{self.base}/{table}", params=params,
+                                 json=body, headers=headers, timeout=30)
+        if resp.status_code >= 300:
+            raise RuntimeError(f"Supabase {method} {table}: {resp.status_code} {resp.text[:300]}")
+        return resp.json() if resp.text else []
+
+    # --- reparto de avisos ---
+    def active_users(self):
+        return self._req("GET", "users", {
+            "select": "id,name,filters,telegram_chat_id,cursor_event_id",
+            "status": "eq.active", "telegram_chat_id": "not.is.null"})
+
+    def events_after(self, min_id, limit=500):
+        rows = self._req("GET", "events", {
+            "select": "id,kind,price,prev_price,listing:listings(*)",
+            "id": f"gt.{min_id}", "silent": "eq.false",
+            "order": "id.asc", "limit": str(limit)})
+        return [r for r in rows if r.get("listing")]
+
+    def claim(self, user_id, old_cursor, new_cursor):
+        rows = self._req("PATCH", "users",
+                         {"id": f"eq.{user_id}", "cursor_event_id": f"eq.{old_cursor}"},
+                         {"cursor_event_id": new_cursor}, prefer="return=representation")
+        return len(rows) == 1
+
+    def release(self, user_id, claimed_cursor, back_to):
+        self._req("PATCH", "users",
+                  {"id": f"eq.{user_id}", "cursor_event_id": f"eq.{claimed_cursor}"},
+                  {"cursor_event_id": back_to})
+
+    def set_status(self, user_id, status):
+        self._req("PATCH", "users", {"id": f"eq.{user_id}"}, {"status": status})
+
+    def max_event_id(self):
+        rows = self._req("GET", "events", {"select": "id", "order": "id.desc", "limit": "1"})
+        return rows[0]["id"] if rows else 0
+
+    # --- vinculo con Telegram ---
+    def user_by_link_token(self, token):
+        rows = self._req("GET", "users", {"select": "*", "link_token": f"eq.{token}"})
+        return rows[0] if rows else None
+
+    def user_by_chat(self, chat_id):
+        rows = self._req("GET", "users", {"select": "*", "telegram_chat_id": f"eq.{chat_id}"})
+        return rows[0] if rows else None
+
+    def link_user(self, user_id, chat_id, cursor, first=False):
+        body = {"telegram_chat_id": chat_id, "cursor_event_id": cursor, "status": "active"}
+        if first:
+            body["linked_at"] = datetime.now(timezone.utc).isoformat()
+        self._req("PATCH", "users", {"id": f"eq.{user_id}"}, body)
+
+    # --- feedback ---
+    def add_feedback(self, user_id, kind, message=None, event_id=None):
+        self._req("POST", "feedback", None, {"user_id": user_id, "kind": kind, "message": message,
+                                             "event_id": event_id}, prefer="return=minimal")
+
+    def feedback_summary(self):
+        rows = self._req("GET", "feedback", {"select": "kind"})
+        out = {"votos_utiles": 0, "votos_no_sirve": 0, "comentarios": 0}
+        for r in rows:
+            out[{"vote_up": "votos_utiles", "vote_down": "votos_no_sirve", "text": "comentarios"}[r["kind"]]] += 1
+        return out
+
+    def users_due_survey(self, days):
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        return self._req("GET", "users", {
+            "select": "id,name,telegram_chat_id", "status": "eq.active", "survey_sent_at": "is.null",
+            "linked_at": f"lt.{cutoff}", "telegram_chat_id": "not.is.null"})
+
+    def mark_survey_sent(self, user_id):
+        self._req("PATCH", "users", {"id": f"eq.{user_id}"},
+                  {"survey_sent_at": datetime.now(timezone.utc).isoformat()})
+
+    def delete_user(self, user_id):
+        self._req("DELETE", "users", {"id": f"eq.{user_id}"})
+
+    def kv_get(self, key):
+        rows = self._req("GET", "kv", {"select": "value", "key": f"eq.{key}"})
+        return rows[0]["value"] if rows else None
+
+    def kv_set(self, key, value):
+        self._req("POST", "kv", None, {"key": key, "value": str(value)},
+                  prefer="resolution=merge-duplicates,return=minimal")
+
+    # --- administracion ---
+    def waitlist_pending(self, limit=20):
+        return self._req("GET", "waitlist", {"select": "id,name,email,looking_for,created_at",
+                                             "invited": "eq.false", "order": "id.asc",
+                                             "limit": str(limit)})
+
+    def waitlist_get(self, wid):
+        rows = self._req("GET", "waitlist", {"select": "*", "id": f"eq.{wid}"})
+        return rows[0] if rows else None
+
+    def stats(self):
+        resp = self.http.post(f"{self.base}/rpc/admin_stats", json={}, headers=self.headers, timeout=30)
+        if resp.status_code >= 300:
+            raise RuntimeError(f"Supabase admin_stats: {resp.status_code} {resp.text[:300]}")
+        return resp.json()
+
+    def create_user(self, name, email, tag, waitlist_id=None, newsletter=False):
+        user = {"code": new_code(), "link_token": new_token(), "name": name, "email": email,
+                "source_tag": tag, "status": "invited", "filters": {}, "newsletter": newsletter}
+        rows = self._req("POST", "users", None, user, prefer="return=representation")
+        if waitlist_id is not None:
+            self._req("PATCH", "waitlist", {"id": f"eq.{waitlist_id}"}, {"invited": True})
+        return rows[0]
+
+
+class MemoryDB:
+    """Misma interfaz que SupabaseDB, en memoria."""
+
+    def __init__(self):
+        self.users, self.events, self.kv, self.waitlist = {}, [], {}, {}
+        self.feedback = []
+        self._uid = 0
+
+    def add_user(self, **kw):
+        self._uid += 1
+        u = {"id": self._uid, "name": "x", "filters": {}, "telegram_chat_id": None,
+             "cursor_event_id": 0, "status": "invited", "code": new_code(),
+             "link_token": new_token(), "email": None, "source_tag": None}
+        u.update(kw)
+        self.users[u["id"]] = u
+        return u
+
+    def add_event(self, listing, kind="new", price=None, prev_price=None, silent=False):
+        eid = len(self.events) + 1
+        self.events.append({"id": eid, "kind": kind, "price": price, "prev_price": prev_price,
+                            "silent": silent, "listing": listing})
+        return eid
+
+    def active_users(self):
+        return [copy.deepcopy(u) for u in self.users.values()
+                if u["status"] == "active" and u["telegram_chat_id"] is not None]
+
+    def events_after(self, min_id, limit=500):
+        return [copy.deepcopy(e) for e in self.events if e["id"] > min_id and not e["silent"]][:limit]
+
+    def claim(self, user_id, old_cursor, new_cursor):
+        u = self.users[user_id]
+        if u["cursor_event_id"] != old_cursor:
+            return False
+        u["cursor_event_id"] = new_cursor
+        return True
+
+    def release(self, user_id, claimed_cursor, back_to):
+        u = self.users[user_id]
+        if u["cursor_event_id"] == claimed_cursor:
+            u["cursor_event_id"] = back_to
+
+    def set_status(self, user_id, status):
+        self.users[user_id]["status"] = status
+
+    def max_event_id(self):
+        return max((e["id"] for e in self.events), default=0)
+
+    def user_by_link_token(self, token):
+        return next((copy.deepcopy(u) for u in self.users.values() if u["link_token"] == token), None)
+
+    def user_by_chat(self, chat_id):
+        return next((copy.deepcopy(u) for u in self.users.values() if u["telegram_chat_id"] == chat_id), None)
+
+    def link_user(self, user_id, chat_id, cursor, first=False):
+        self.users[user_id].update(telegram_chat_id=chat_id, cursor_event_id=cursor, status="active")
+        if first:
+            self.users[user_id]["linked_at"] = datetime.now(timezone.utc)
+
+    # --- feedback ---
+    def add_feedback(self, user_id, kind, message=None, event_id=None):
+        self.feedback.append({"user_id": user_id, "kind": kind, "message": message, "event_id": event_id})
+
+    def feedback_summary(self):
+        c = lambda k: sum(1 for f in self.feedback if f["kind"] == k)
+        return {"votos_utiles": c("vote_up"), "votos_no_sirve": c("vote_down"), "comentarios": c("text")}
+
+    def users_due_survey(self, days):
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        return [copy.deepcopy(u) for u in self.users.values()
+                if u["status"] == "active" and u.get("linked_at") and u["linked_at"] < cutoff
+                and not u.get("survey_sent_at")]
+
+    def mark_survey_sent(self, user_id):
+        self.users[user_id]["survey_sent_at"] = datetime.now(timezone.utc)
+
+    def delete_user(self, user_id):
+        self.users.pop(user_id, None)
+
+    def kv_get(self, key):
+        return self.kv.get(key)
+
+    def kv_set(self, key, value):
+        self.kv[key] = str(value)
+
+    def waitlist_pending(self, limit=20):
+        return [w for w in self.waitlist.values() if not w["invited"]][:limit]
+
+    def waitlist_get(self, wid):
+        return self.waitlist.get(int(wid))
+
+    def stats(self):
+        return {"activas": sum(1 for u in self.users.values() if u["status"] == "active"),
+                "invitadas": len(self.users), "lista_de_espera": len(self.waitlist_pending())}
+
+    def create_user(self, name, email, tag, waitlist_id=None, newsletter=False):
+        u = self.add_user(name=name, email=email, source_tag=tag, newsletter=newsletter)
+        if waitlist_id is not None and int(waitlist_id) in self.waitlist:
+            self.waitlist[int(waitlist_id)]["invited"] = True
+        return copy.deepcopy(u)

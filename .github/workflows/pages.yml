@@ -1,0 +1,58 @@
+name: Publicar landing (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ["landing/**", ".github/workflows/pages.yml"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generar landing/config.js con los valores del proyecto
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          BOT_USERNAME: ${{ vars.BOT_USERNAME }}
+          APP_NAME: ${{ vars.APP_NAME }}
+          INSTAGRAM: ${{ vars.INSTAGRAM }}
+          CONTACT: ${{ vars.CONTACT }}
+          ALLOW_EDIT_FILTERS: ${{ vars.ALLOW_EDIT_FILTERS }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = {
+            "APP_NAME": os.environ.get("APP_NAME") or "Alerta de pisos BCN",
+            "INSTAGRAM": os.environ.get("INSTAGRAM") or "luliienbarcelona",
+            "SUPABASE_URL": os.environ["SUPABASE_URL"],
+            "SUPABASE_ANON_KEY": os.environ["SUPABASE_ANON_KEY"],
+            "BOT_USERNAME": os.environ["BOT_USERNAME"].lstrip("@"),
+            "ALLOW_EDIT_FILTERS": os.environ.get("ALLOW_EDIT_FILTERS", "").lower() == "true",
+            "CONTACT": os.environ.get("CONTACT", ""),
+          }
+          open("landing/config.js", "w", encoding="utf-8").write("window.APP_CONFIG = " + json.dumps(cfg, ensure_ascii=False) + ";\n")
+          PY
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: landing
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

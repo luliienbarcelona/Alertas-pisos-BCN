@@ -1,0 +1,61 @@
+# -*- coding: utf-8 -*-
+"""Cliente minimo de la API de Telegram (solo lo que usamos)."""
+import time
+
+import requests
+
+
+class Telegram:
+    def __init__(self, token, session=None, sleep=time.sleep):
+        self.token = token
+        self.http = session or requests.Session()
+        self.sleep = sleep
+
+    def _url(self, method):
+        return f"https://api.telegram.org/bot{self.token}/{method}"
+
+    def send(self, chat_id, text, preview=False, buttons=None):
+        """Devuelve "ok", "blocked" (la persona bloqueo el bot o borro el
+        chat: hay que pausarla) o "retry" (error transitorio)."""
+        payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                   "disable_web_page_preview": not preview}
+        if buttons:  # [[(texto, callback_data), ...], ...]
+            payload["reply_markup"] = {"inline_keyboard": [
+                [{"text": a, "callback_data": b} for a, b in row] for row in buttons]}
+        for attempt in range(2):
+            try:
+                resp = self.http.post(self._url("sendMessage"), json=payload, timeout=15)
+            except requests.RequestException as e:
+                print(f"[tg] error de red: {e}")
+                return "retry"
+            if resp.status_code == 200:
+                return "ok"
+            if resp.status_code == 403:
+                return "blocked"
+            if resp.status_code == 400 and "chat not found" in resp.text.lower():
+                return "blocked"
+            if resp.status_code == 429 and attempt == 0:
+                try:
+                    wait = int(resp.json().get("parameters", {}).get("retry_after", 2))
+                except Exception:
+                    wait = 2
+                self.sleep(min(wait, 30))
+                continue
+            print(f"[tg] sendMessage {resp.status_code}: {resp.text[:200]}")
+            return "retry"
+        return "retry"
+
+    def get_updates(self, offset=0):
+        resp = self.http.get(self._url("getUpdates"),
+                             params={"offset": offset, "timeout": 0, "allowed_updates": '["message", "callback_query"]'},
+                             timeout=20)
+        resp.raise_for_status()
+        return resp.json().get("result", [])
+
+    def answer_callback(self, callback_id, text=""):
+        """Cierra el "cargando" del boton y muestra un aviso chico."""
+        try:
+            self.http.post(self._url("answerCallbackQuery"),
+                           json={"callback_query_id": callback_id, "text": text}, timeout=15)
+        except requests.RequestException as e:
+            print(f"[tg] answerCallbackQuery: {e}")
