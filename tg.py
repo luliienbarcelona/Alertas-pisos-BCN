@@ -14,11 +14,15 @@ class Telegram:
     def _url(self, method):
         return f"https://api.telegram.org/bot{self.token}/{method}"
 
-    def send(self, chat_id, text, preview=False, buttons=None):
+    def send(self, chat_id, text, preview=False, buttons=None, preview_url=None):
         """Devuelve "ok", "blocked" (la persona bloqueo el bot o borro el
         chat: hay que pausarla) o "retry" (error transitorio)."""
         payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML",
                    "disable_web_page_preview": not preview}
+        if preview_url:  # vista previa (con la foto del anuncio) de ESTE link, no del primero que aparezca
+            payload.pop("disable_web_page_preview")
+            payload["link_preview_options"] = {"url": preview_url, "prefer_large_media": True,
+                                               "show_above_text": True}
         if buttons:  # [[(texto, callback_data), ...], ...]
             payload["reply_markup"] = {"inline_keyboard": [
                 [{"text": a, "callback_data": b} for a, b in row] for row in buttons]}

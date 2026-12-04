@@ -5,7 +5,7 @@ from telegram_link import handle_update, process_updates
 
 class FakeTG:
     def __init__(self, results=None): self.sent=[]; self.results=list(results or [])
-    def send(self, chat, text, preview=False, buttons=None):
+    def send(self, chat, text, preview=False, buttons=None, preview_url=None):
         r = self.results.pop(0) if self.results else "ok"
         if r=="ok": self.sent.append((chat,text)); self.buttons = getattr(self, "buttons", []) + [buttons]
         return r

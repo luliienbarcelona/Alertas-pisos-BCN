@@ -27,7 +27,8 @@ def main():
     text = "🧪 AVISO DE PRUEBA (asi le llega a la gente)\n\n" + format_listing_message(
         e["listing"], e["kind"], e.get("prev_price"))
     buttons = [[("👍 Útil", f"v:up:{e['id']}"), ("👎 No me sirve", f"v:dn:{e['id']}")]]
-    print("[prueba] envio:", tg.send(os.environ["TELEGRAM_CHAT_ID"], text, buttons=buttons))
+    print("[prueba] envio:", tg.send(os.environ["TELEGRAM_CHAT_ID"], text, buttons=buttons,
+                                    preview_url=e["listing"].get("url")))
     return 0
 
 

@@ -39,7 +39,8 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
                 continue
             text = format_listing_message(e["listing"], e["kind"], e.get("prev_price"))
             buttons = [[("👍 Útil", f"v:up:{e['id']}"), ("👎 No me sirve", f"v:dn:{e['id']}")]]
-            res = tg.send(u["telegram_chat_id"], text, buttons=buttons)
+            res = tg.send(u["telegram_chat_id"], text, buttons=buttons,
+                          preview_url=e["listing"].get("url"))
             if res == "ok":
                 stats["enviados"] += 1
                 sleep(0.05)
