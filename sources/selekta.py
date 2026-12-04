@@ -47,9 +47,12 @@ def _scrape_page(url: str):
         if href.startswith("/"):
             href = "https://selektaproperties.com" + href
 
+        # El titulo y el precio estan en bloques hermanos: se sube hasta el primer contenedor
+        # que tenga precio (el mas cercano, para no mezclar fichas). Los m2 no vienen en la
+        # tarjeta, solo en la ficha: quedan vacios.
         text = None
-        for candidate in ancestor_texts(a, levels=4):
-            if PRICE_RE.search(candidate) and M2_RE.search(candidate):
+        for candidate in ancestor_texts(a, levels=7):
+            if PRICE_RE.search(candidate):
                 text = candidate
                 break
         if text is None:
@@ -64,7 +67,7 @@ def _scrape_page(url: str):
         rooms_match = ROOMS_RE.search(text)
 
         price = float(price_match.group(1).replace(".", "").replace(",", "."))
-        m2 = float(m2_match.group(1).replace(",", "."))
+        m2 = float(m2_match.group(1).replace(",", ".")) if m2_match else None
 
         listings.append({
             "zone": zone,
