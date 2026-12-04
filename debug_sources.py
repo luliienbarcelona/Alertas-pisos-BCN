@@ -27,3 +27,42 @@ def check(name, url, mod):
 check("aProperties", aproperties.BASE_URL, aproperties)
 check("Selekta", selekta.BASE_URL, selekta)
 check("ShBarcelona", shbarcelona.URL, shbarcelona)
+
+
+def snippet(html, needle, n=3, width=200):
+    out, i = [], 0
+    while len(out) < n:
+        i = html.find(needle, i)
+        if i < 0:
+            break
+        out.append(html[max(0, i - width):i + width].replace("\n", " "))
+        i += len(needle)
+    return out
+
+
+print("\n\n########## DETALLE EXTRA ##########")
+r = requests.get(selekta.BASE_URL, headers=REQUEST_HEADERS, timeout=25)
+soup = BeautifulSoup(r.text, "html.parser")
+a = soup.find("a", href=selekta.CARD_HREF_RE)
+print("\n== Selekta: HTML del contenedor de la primera ficha (hasta 6 niveles)")
+node = a
+for lvl in range(7):
+    if node is None:
+        break
+    print(f"-- nivel {lvl} <{node.name}> texto={node.get_text(' ', strip=True)[:150]!r}")
+    node = node.parent
+big = a
+for _ in range(5):
+    big = big.parent if big.parent else big
+print("HTML nivel 5 (recortado):", str(big)[:1500])
+print("apariciones de '€' en toda la pagina:", r.text.count("€"), snippet(r.text, "€", 2))
+
+r = requests.get(shbarcelona.URL, headers=REQUEST_HEADERS, timeout=25)
+soup = BeautifulSoup(r.text, "html.parser")
+print("\n== ShBarcelona")
+print("title:", soup.title.string if soup.title else None)
+print("hrefs de muestra:", [x.get("href") for x in soup.find_all("a", href=True)][:25])
+print("__NEXT_DATA__:", "__NEXT_DATA__" in r.text, "| ld+json:", "ld+json" in r.text)
+print("'--' en hrefs:", [x.get("href") for x in soup.find_all("a", href=True) if "--" in x.get("href")][:5])
+print("apariciones de '€':", r.text.count("€"), snippet(r.text, "€", 2))
+print("texto visible (primeros 600):", soup.get_text(" ", strip=True)[:600])

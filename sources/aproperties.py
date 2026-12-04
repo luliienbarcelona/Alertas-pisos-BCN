@@ -20,6 +20,8 @@ MAX_PAGES = 5  # corta antes si una página no trae anuncios nuevos
 CARD_HREF_RE = re.compile(r"/barcelona/[^\"']*-en-alquiler-en-[^\"']+")
 PRICE_RE = re.compile(r'(?<!\d)(\d{1,3}(?:[.,]\d{3})+|\d{2,6})(?:[.,]\d{1,2})?\s?€')
 M2_RE = re.compile(r'Superficie\s+(\d+(?:[.,]\d+)?)\s?m2', re.IGNORECASE)
+M2_URL_RE = re.compile(r'piso-de-(\d+)-m2')   # el sitio ya no pone "Superficie" en la card, pero si en la URL
+RESERVED_RE = re.compile(r'\breservad[ao]\b', re.IGNORECASE)
 ROOMS_RE = re.compile(r'Dormitorios\s+(\d+)', re.IGNORECASE)
 
 
@@ -48,24 +50,27 @@ def _scrape_page(url: str):
         if href.startswith("/"):
             href = "https://www.aproperties.es" + href
 
+        # la card mas chica que tenga precio (los contenedores de mas arriba mezclan varias fichas)
         text = None
-        for candidate in ancestor_texts(a, levels=4):
-            if PRICE_RE.search(candidate) and M2_RE.search(candidate):
+        for candidate in ancestor_texts(a, levels=2):
+            if PRICE_RE.search(candidate):
                 text = candidate
                 break
         if text is None:
             continue
+        if RESERVED_RE.search(text[:60]):
+            continue  # "Reservada": ya no esta disponible, no se avisa
 
         zone = match_zone(text)
         if zone is None:
             continue
 
         price_match = PRICE_RE.search(text)
-        m2_match = M2_RE.search(text)
+        m2_match = M2_RE.search(text) or M2_URL_RE.search(href)
         rooms_match = ROOMS_RE.search(text)
 
         price = float(price_match.group(1).replace(".", "").replace(",", "."))
-        m2 = float(m2_match.group(1).replace(",", "."))
+        m2 = float(m2_match.group(1).replace(",", ".")) if m2_match else None
 
         listings.append({
             "zone": zone,
