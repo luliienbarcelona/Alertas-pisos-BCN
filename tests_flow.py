@@ -154,3 +154,10 @@ class ProjectUrl(unittest.TestCase):
                     "https://abc.supabase.co/rest/v1"):
             self.assertEqual(project_url(raw), "https://abc.supabase.co")
         with self.assertRaises(ValueError): project_url("abc.supabase.co")
+
+
+class RunOnce(unittest.TestCase):
+    def test_full_pass_runs_without_errors(self):
+        from telegram_link import run_once
+        db = MemoryDB(); tg = FakeTG(); tg.get_updates = lambda offset=0: []
+        self.assertEqual(run_once(db, tg, landing_url="https://l"), 0)

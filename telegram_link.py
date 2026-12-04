@@ -148,6 +148,15 @@ def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None
     return len(updates)
 
 
+def run_once(db, tg, landing_url="", send_invite=None):
+    """Una pasada completa del bot: atiende mensajes y manda las encuestas que toquen."""
+    from survey import send_surveys
+    n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite)
+    print(f"[link] {n} mensajes procesados")
+    print(f"[link] {send_surveys(db, tg)} encuestas enviadas")
+    return n
+
+
 if __name__ == "__main__":
     from config import TELEGRAM_BOT_TOKEN
     import mailer
@@ -155,9 +164,5 @@ if __name__ == "__main__":
     from tg import Telegram
 
     db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
-    n = process_updates(db, Telegram(TELEGRAM_BOT_TOKEN),
-                        landing_url=os.environ.get("LANDING_URL", ""),
-                        send_invite=mailer.send_invite if mailer.configured() else None)
-    print(f"[link] {n} mensajes procesados")
-    from survey import send_surveys
-    print(f"[link] {send_surveys(db, tg)} encuestas enviadas")
+    run_once(db, Telegram(TELEGRAM_BOT_TOKEN), landing_url=os.environ.get("LANDING_URL", ""),
+             send_invite=mailer.send_invite if mailer.configured() else None)
