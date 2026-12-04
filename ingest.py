@@ -52,6 +52,7 @@ def ingest(listings, store):
     rows, events = {}, []
     summary = {"nuevos": 0, "bajas": 0, "ocultos": 0, "silenciosos": 0}
     new_keys = set()
+    seen = {}  # key -> source de todo lo que el scraper vio publicado ahora
     hidden_info = {}  # motivo -> [ejemplos], solo para el log
 
     for listing in listings:
@@ -62,6 +63,8 @@ def ingest(listings, store):
 
         if key in rows:
             continue  # repetido dentro de la misma corrida
+        if key in known:
+            seen[key] = listing.get("source")
         if hidden:  # solo para el log: por que se oculta (se cuenta aunque ya estuviera guardado)
             hidden_info.setdefault(listing["hidden_reason"], []).append(
                 f"{listing.get('source')} | {price} € | {(listing.get('title') or '')[:70]}")
@@ -85,6 +88,14 @@ def ingest(listings, store):
 
     if rows or events:
         store.write(list(rows.values()), events)
+    # los anuncios nuevos ya entran con last_seen_at = ahora; los conocidos se marcan aparte
+    # (el error no frena el scraper: por ejemplo si todavia falta la columna en la base)
+    to_touch = dict(seen)  # incluye los que bajaron de precio: su fila nueva no trae last_seen_at
+    if to_touch:
+        try:
+            store.touch(to_touch)
+        except Exception as e:
+            print(f"[ingest] no pude marcar anuncios vistos: {e}")
     for reason, examples in hidden_info.items():
         print(f"[ingest] ocultos por {reason}: {len(examples)} (ej: {' || '.join(examples[:3])})")
     summary["new_keys"] = new_keys

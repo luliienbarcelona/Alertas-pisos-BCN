@@ -209,3 +209,58 @@ class TestBorrarmeLimpiaListaDeEspera(unittest.TestCase):
         db.delete_user(uid)
         self.assertEqual(db.waitlist, {})
         self.assertNotIn(uid, db.users)
+
+
+class TestPisosDisponiblesAlVincular(unittest.TestCase):
+    def _fake_tg(self):
+        class T:
+            sent = []
+            def send(self, chat, text, preview=False, buttons=None, preview_url=None):
+                self.sent.append((chat, text, preview_url)); return "ok"
+            def answer_callback(self, *a, **k): pass
+        t = T(); t.sent = []
+        return t
+
+    def _listing(self, key, source, url, price=1200, seen=None):
+        from datetime import datetime, timezone, timedelta
+        return {"key": key, "source": source, "url": url, "zone": "Gràcia", "district": "Gràcia",
+                "barrio": "Vila de Gràcia", "price": price, "m2": 60, "beds": 2, "rental_type": "long_term",
+                "pets_status": "unspecified", "needs_review": False, "hidden_reason": None, "title": "Piso",
+                "last_seen_at": seen or datetime.now(timezone.utc)}
+
+    def test_muestra_solo_los_activos_que_encajan_y_en_el_primer_vinculo(self):
+        from datetime import datetime, timezone, timedelta
+        from db import MemoryDB
+        from telegram_link import handle_update
+        now = datetime.now(timezone.utc)
+        db = MemoryDB()
+        db.listings = [
+            self._listing("a", "Ag1", "https://x/a"),                                   # activo y encaja
+            self._listing("b", "Ag1", "https://x/b", price=5000),                        # activo pero caro
+            self._listing("c", "Ag1", "https://x/c", seen=now - timedelta(hours=3)),     # ya no se ve: se bajo
+            self._listing("d", "Ag2", "https://x/d", seen=now - timedelta(hours=3)),     # otra fuente, tambien vieja
+            self._listing("e", "Ag2", "https://x/e", seen=now - timedelta(hours=3)),
+        ]
+        u = db.add_user(filters={"districts": ["Gràcia"], "max_price": 2000})
+        tg = self._fake_tg()
+        upd = {"message": {"chat": {"id": 77}, "text": "/start " + u["link_token"]}}
+        handle_update(db, tg, upd, "1", "https://l/")
+        urls = [s[2] for s in tg.sent if s[2]]
+        # d y e son de una fuente cuya ultima pasada fue hace 3 h (por ejemplo si fallo): se
+        # siguen mostrando porque no hay prueba de que se hayan bajado
+        self.assertEqual(sorted(urls), ["https://x/a", "https://x/d", "https://x/e"])
+        self.assertIn("https://x/a", urls)
+        self.assertNotIn("https://x/b", urls)
+        self.assertNotIn("https://x/c", urls)
+        n = len(tg.sent)
+        handle_update(db, tg, upd, "1", "https://l/")   # segundo /start: no repite los pisos
+        self.assertEqual(len(tg.sent), n + 1)
+
+    def test_sin_pisos_avisa_que_no_hay(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        db = MemoryDB(); db.listings = []
+        u = db.add_user(filters={"districts": ["Gràcia"]})
+        tg = self._fake_tg()
+        handle_update(db, tg, {"message": {"chat": {"id": 5}, "text": "/start " + u["link_token"]}}, "1", "https://l/")
+        self.assertTrue(any("no hay pisos publicados" in s[1] for s in tg.sent))

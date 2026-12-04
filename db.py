@@ -86,6 +86,14 @@ class SupabaseDB:
         rows = self._req("GET", "events", {"select": "id", "order": "id.desc", "limit": "1"})
         return rows[0]["id"] if rows else 0
 
+    def active_listings(self):
+        """Anuncios visibles que siguen publicados: los que el scraper vio en su ultima pasada
+        por esa inmobiliaria (no se pierde ninguno por una fuente que falla: se compara contra
+        lo ultimo que vio de esa misma fuente) y en las ultimas 48 h. Mas nuevos primero."""
+        rows = self._req("GET", "listings", {"select": "*", "hidden_reason": "is.null",
+                                             "order": "first_seen_at.desc", "limit": "3000"})
+        return _only_active(rows)
+
     # --- vinculo con Telegram ---
     def user_by_link_token(self, token):
         rows = self._req("GET", "users", {"select": "*", "link_token": f"eq.{token}"})
@@ -169,6 +177,28 @@ class SupabaseDB:
         return rows[0]
 
 
+ACTIVE_WINDOW = timedelta(minutes=15)   # margen entre una pasada y la otra de la misma fuente
+ACTIVE_MAX_AGE = timedelta(hours=48)
+
+
+def _ts(v):
+    if isinstance(v, datetime):
+        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+    return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+
+
+def _only_active(rows):
+    now = datetime.now(timezone.utc)
+    rows = [r for r in rows if not r.get("hidden_reason") and r.get("last_seen_at")]
+    latest = {}
+    for r in rows:
+        t = _ts(r["last_seen_at"])
+        latest[r.get("source")] = max(latest.get(r.get("source")), t) if r.get("source") in latest else t
+    return [r for r in rows
+            if _ts(r["last_seen_at"]) >= latest[r.get("source")] - ACTIVE_WINDOW
+            and now - _ts(r["last_seen_at"]) <= ACTIVE_MAX_AGE]
+
+
 class MemoryDB:
     """Misma interfaz que SupabaseDB, en memoria."""
 
@@ -185,6 +215,9 @@ class MemoryDB:
         u.update(kw)
         self.users[u["id"]] = u
         return u
+
+    def active_listings(self):
+        return _only_active(copy.deepcopy(getattr(self, "listings", [])))
 
     def add_event(self, listing, kind="new", price=None, prev_price=None, silent=False):
         eid = len(self.events) + 1

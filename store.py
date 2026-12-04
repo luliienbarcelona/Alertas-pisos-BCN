@@ -12,6 +12,7 @@ en el codigo ni en la landing.
 
 Interfaz:
     fetch_known()  -> {key: {"price": float|None, "source": str}}
+    touch({key: source})  marca anuncios vistos ahora (last_seen_at)
     write(rows, events)   rows: anuncios nuevos o con precio cambiado (upsert)
                           events: [{listing_key, kind, price, prev_price, silent}]
 """
@@ -44,6 +45,14 @@ class FileStore:
     def fetch_known(self):
         return {k: {"price": v.get("price"), "source": v.get("source")}
                 for k, v in self.data["listings"].items()}
+
+    def touch(self, seen):
+        """seen: {key: source}. Marca que el scraper los vio publicados ahora."""
+        for k in seen:
+            if k in self.data["listings"]:
+                self.data["listings"][k]["last_seen_at"] = time.time()
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump(self.data, f, ensure_ascii=False, indent=1)
 
     def write(self, rows, events):
         for r in rows:
@@ -97,6 +106,14 @@ class SupabaseStore:
             resp = self.http.post(f"{self.base}/{table}", json=rows[i:i + self.CHUNK],
                                   headers=headers, timeout=60)
             self._check(resp, what)
+
+    def touch(self, seen):
+        """seen: {key: source}. Actualiza last_seen_at de los anuncios vistos ahora, sin pisar
+        el resto de sus columnas (upsert parcial)."""
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
+        rows = [{"key": k, "source": src, "last_seen_at": now} for k, src in seen.items()]
+        self._post("listings", rows, True, "marcar anuncios vistos")
 
     def write(self, rows, events):
         # Primero los anuncios (los eventos los referencian).

@@ -19,6 +19,10 @@ Administradora (chat de ADMIN_CHAT_ID):
 import html
 import os
 import re
+import time
+
+from matching import matches
+from notify import format_listing_message
 
 HELP = (
     "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
@@ -30,6 +34,32 @@ WELCOME = (
     "nuevo que encaje con tus filtros (y si baja de precio). Cada aviso trae el link directo "
     "a la web de la inmobiliaria.\n\n" + HELP
 )
+
+
+BACKLOG_LIMIT = 20
+
+
+def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
+    """Pisos que ya estan publicados ahora y encajan con los filtros de la persona (los mas
+    nuevos primero). Despues de esto solo recibe lo que aparezca nuevo o baje de precio."""
+    mine = [l for l in db.active_listings() if matches(user.get("filters"), l, "new")]
+    if not mine:
+        tg.send(chat_id, "Ahora mismo no hay pisos publicados que encajen con tus filtros. "
+                         "Apenas aparezca uno, te aviso. 🙌")
+        return 0
+    shown = mine[:limit]
+    extra = len(mine) - len(shown)
+    intro = (f"Hay {len(mine)} piso{'s' if len(mine) != 1 else ''} publicado{'s' if len(mine) != 1 else ''} "
+             f"ahora que encaja{'n' if len(mine) != 1 else ''} con tus filtros. "
+             + (f"Te muestro los {len(shown)} más nuevos. " if extra else "Acá están. ")
+             + "Desde ahora te aviso de cada piso nuevo o que baje de precio.")
+    tg.send(chat_id, intro)
+    for l in shown:
+        res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"))
+        if res == "blocked":
+            break
+        sleep(0.1)
+    return len(shown)
 
 
 def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
@@ -60,8 +90,14 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         if not user:
             reply("Ese link no es válido o ya venció. Pedí uno nuevo.")
             return
-        db.link_user(user["id"], chat_id, db.max_event_id(), first=not user.get("linked_at"))
+        first = not user.get("linked_at")
+        db.link_user(user["id"], chat_id, db.max_event_id(), first=first)
         reply(WELCOME)
+        if first:  # la primera vez, ademas de los nuevos, le muestro lo que ya esta publicado
+            try:
+                send_backlog(db, tg, chat_id, user)
+            except Exception as e:
+                print(f"[link] no pude mandar los pisos disponibles: {e}")
         return
 
     me = db.user_by_chat(chat_id)

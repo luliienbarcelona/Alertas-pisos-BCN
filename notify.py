@@ -58,7 +58,8 @@ def format_listing_message(listing: dict, kind: str = "new", prev_price=None) ->
     source = html.escape(str(listing.get("source") or "?"))
     url = html.escape(str(listing.get("url") or ""), quote=True)
 
-    header = "🚨 <b>NUEVO PISO</b>" if kind == "new" else "💸 <b>BAJÓ DE PRECIO</b>"
+    header = {"new": "🚨 <b>NUEVO PISO</b>", "available": "🏠 <b>DISPONIBLE AHORA</b>"}.get(
+        kind, "💸 <b>BAJÓ DE PRECIO</b>")
 
     lines = [header, "", f"📍 {html.escape(place)}", f"💰 {price_txt}", f"📐 {m2_txt}"]
     if beds:

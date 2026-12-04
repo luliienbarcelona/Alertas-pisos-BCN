@@ -24,6 +24,8 @@ create table if not exists listings (
   updated_at    timestamptz not null default now()
 );
 create index if not exists listings_source_idx on listings (source);
+-- ultima vez que el scraper vio el anuncio publicado: sirve para saber cuales siguen activos
+alter table listings add column if not exists last_seen_at timestamptz not null default now();
 
 create table if not exists events (
   id          bigint generated always as identity primary key,
