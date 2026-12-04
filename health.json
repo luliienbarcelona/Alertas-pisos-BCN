@@ -1,0 +1,74 @@
+{
+  "Finques Bou": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:37:58.045112+00:00"
+  },
+  "Finques Grau": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": true,
+    "last_nonzero": "2026-12-04T15:38:08.708495+00:00",
+    "zero_since": null
+  },
+  "Finques March": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:37:54.819215+00:00"
+  },
+  "Finques Teixidor": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": true,
+    "last_nonzero": "2026-12-04T15:38:21.309122+00:00",
+    "zero_since": null
+  },
+  "Loca Barcelona": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": true,
+    "last_nonzero": "2026-12-04T15:37:52.478554+00:00",
+    "zero_since": null
+  },
+  "Monapart": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:38:24.272051+00:00"
+  },
+  "Selekta Properties": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:38:15.125467+00:00"
+  },
+  "ShBarcelona": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:38:17.961201+00:00"
+  },
+  "aProperties": {
+    "alerted_error": false,
+    "alerted_zero": false,
+    "error_since": null,
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-04T15:38:05.517154+00:00"
+  }
+}
