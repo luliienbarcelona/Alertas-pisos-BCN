@@ -123,6 +123,10 @@ def scrape_agency(entry: dict):
         return [], False
 
     listings = _parse_cards(html, href_pattern, domain_prefix, entry.get("domain"))
+    title = (BeautifulSoup(html, "html.parser").title or "")
+    title = title.get_text(strip=True)[:80] if title else ""
+    print(f"    [playwright] {entry['name']}: {len(html)} bytes, titulo={title!r}, "
+          f"{len(href_pattern.findall(html))} links de fichas, {len(listings)} anuncios")
     for listing in listings:
         listing["source"] = entry["name"]
 
