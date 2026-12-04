@@ -188,13 +188,14 @@ def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None
     return len(updates)
 
 
-def run_once(db, tg, landing_url="", send_invite=None):
+def run_once(db, tg, landing_url="", send_invite=None, quiet=False):
     """Una pasada completa del bot: atiende mensajes y manda las encuestas que toquen."""
     from survey import send_surveys
     n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite)
-    print(f"[link] {n} mensajes procesados")
-    print(f"[link] {send_surveys(db, tg)} encuestas enviadas")
-    print(f"[link] {notify_new_signups(db, tg, os.environ.get('TELEGRAM_CHAT_ID'))} personas nuevas avisadas")
+    surveys = send_surveys(db, tg)
+    signups = notify_new_signups(db, tg, os.environ.get("TELEGRAM_CHAT_ID"))
+    if not quiet or n or surveys or signups:
+        print(f"[link] {n} mensajes procesados, {surveys} encuestas enviadas, {signups} personas nuevas avisadas")
     return n
 
 

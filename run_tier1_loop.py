@@ -34,6 +34,7 @@ INTERVAL = int(os.environ.get("LOOP_INTERVAL_SECONDS", "150"))
 DURATION = int(os.environ.get("LOOP_DURATION_SECONDS", str(55 * 60)))
 FOTOCASA_EVERY = 4
 MIN_SLEEP = 20
+BOT_EVERY = int(os.environ.get("BOT_EVERY_SECONDS", "20"))  # el bot atiende mas seguido que el scraper
 SAFETY_MARGIN = 30  # no arrancar una iteracion si no hay tiempo de terminarla
 
 
@@ -82,10 +83,26 @@ def _make_bot():
         db, tg = SupabaseDB(url, key), Telegram(TELEGRAM_BOT_TOKEN)
         landing = os.environ.get("LANDING_URL", "")
         invite = mailer.send_invite if mailer.configured() else None
-        return lambda: run_once(db, tg, landing_url=landing, send_invite=invite)
+        return lambda quiet=False: run_once(db, tg, landing_url=landing, send_invite=invite, quiet=quiet)
     except Exception as e:
         print(f"[loop] no pude armar el bot: {e}")
         return None
+
+
+def _sleep_with_bot(seconds, bot):
+    """Espera `seconds` atendiendo al bot cada BOT_EVERY segundos (sin tocar las inmobiliarias),
+    asi vincular o invitar responde en ~20 s en vez de esperar la proxima vuelta del scraper."""
+    end = time.monotonic() + seconds
+    while True:
+        left = end - time.monotonic()
+        if left <= 0:
+            return
+        time.sleep(min(BOT_EVERY, left) if bot else left)
+        if bot and end - time.monotonic() > 1:
+            try:
+                bot(quiet=True)
+            except Exception as e:
+                print(f"[loop] el bot fallo: {e}")
 
 
 def main():
@@ -115,7 +132,7 @@ def main():
         wait = max(INTERVAL - elapsed, MIN_SLEEP) + random.uniform(0, 15)
         if time.monotonic() + wait + SAFETY_MARGIN >= deadline:
             break
-        time.sleep(wait)
+        _sleep_with_bot(wait, bot)
 
     commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
     print(f"[loop] listo, {i} iteraciones")
