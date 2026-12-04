@@ -98,17 +98,19 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             user = db.create_user(w["name"], w["email"], tag.strip() or None, w["id"],
                                   newsletter=bool(w.get("newsletter")))
             link = f"{landing_url}?c={user['code']}"
-            sent = False
+            sent, err = False, ""
             if send_invite:
                 try:
                     send_invite(w["email"], w["name"], link)
                     sent = True
                 except Exception as e:  # el mail nunca debe perder la invitacion
+                    err = str(e)[:200]
                     print(f"[link] no se pudo mandar el mail a {w['email']}: {e}")
             if sent:
                 reply(f"Invitación enviada por mail a {w['name']} ({w['email']}).\nPor si querés reenviarla vos:\n{link}")
             else:
-                reply(f"No pude mandar el mail (o no hay SMTP configurado). Invitación para {w['name']}, reenviala vos:\n{link}")
+                why = f"Motivo: {html.escape(err)}\n" if err else "No hay SMTP configurado.\n"
+                reply(f"No pude mandar el mail. {why}Invitación para {w['name']}, reenviala vos:\n{link}")
     elif me and not text.startswith("/"):  # texto libre de una persona vinculada = feedback
         save_feedback(db, tg, me, text, admin_chat_id)
         reply("¡Gracias! Me llegó tu mensaje. 🙌")
