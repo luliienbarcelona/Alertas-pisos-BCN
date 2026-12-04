@@ -197,3 +197,15 @@ class TestRelinkSameChat(unittest.TestCase):
         db.link_user(a["id"] if isinstance(a, dict) else a, 5, 0)
         db.link_user(b["id"] if isinstance(b, dict) else b, 5, 0)
         self.assertEqual(db.user_by_chat(5)["email"], "b@x.com")
+
+
+class TestBorrarmeLimpiaListaDeEspera(unittest.TestCase):
+    def test_borra_usuario_y_lista_de_espera(self):
+        from db import MemoryDB
+        db = MemoryDB()
+        db.waitlist[1] = {"id": 1, "name": "A", "email": "A@x.com", "invited": True}
+        u = db.create_user("A", "a@x.com", None, waitlist_id=1)
+        uid = u["id"] if isinstance(u, dict) else u
+        db.delete_user(uid)
+        self.assertEqual(db.waitlist, {})
+        self.assertNotIn(uid, db.users)

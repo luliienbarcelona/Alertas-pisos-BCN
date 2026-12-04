@@ -127,7 +127,14 @@ class SupabaseDB:
                   {"survey_sent_at": datetime.now(timezone.utc).isoformat()})
 
     def delete_user(self, user_id):
+        # borra tambien la fila de la lista de espera (nombre, mail, lo que buscaba)
+        rows = self._req("GET", "users", {"select": "email", "id": f"eq.{user_id}"})
+        email = (rows[0].get("email") or "").strip().lower() if rows else ""
         self._req("DELETE", "users", {"id": f"eq.{user_id}"})
+        if email:
+            for w in self._req("GET", "waitlist", {"select": "id,email", "email": f"ilike.{email}"}):
+                if (w.get("email") or "").strip().lower() == email:
+                    self._req("DELETE", "waitlist", {"id": f"eq.{w['id']}"})
 
     def kv_get(self, key):
         rows = self._req("GET", "kv", {"select": "value", "key": f"eq.{key}"})
@@ -242,7 +249,10 @@ class MemoryDB:
         self.users[user_id]["survey_sent_at"] = datetime.now(timezone.utc)
 
     def delete_user(self, user_id):
-        self.users.pop(user_id, None)
+        u = self.users.pop(user_id, None)
+        email = ((u or {}).get("email") or "").strip().lower()
+        for wid in [i for i, w in self.waitlist.items() if email and (w.get("email") or "").strip().lower() == email]:
+            del self.waitlist[wid]
 
     def kv_get(self, key):
         return self.kv.get(key)
