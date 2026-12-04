@@ -66,3 +66,14 @@ print("__NEXT_DATA__:", "__NEXT_DATA__" in r.text, "| ld+json:", "ld+json" in r.
 print("'--' en hrefs:", [x.get("href") for x in soup.find_all("a", href=True) if "--" in x.get("href")][:5])
 print("apariciones de '€':", r.text.count("€"), snippet(r.text, "€", 2))
 print("texto visible (primeros 600):", soup.get_text(" ", strip=True)[:600])
+
+
+print("\n\n########## FINQUES GRAU / TEIXIDOR: por que quedan todos ocultos ##########")
+from quality import enrich_listing
+from sources import finques_grau, finques_teixidor
+for name, mod in (("Finques Grau", finques_grau), ("Finques Teixidor", finques_teixidor)):
+    found = mod.scrape_all_zones()
+    print(f"\n== {name}: {len(found)} anuncios")
+    for l in found[:8]:
+        e = enrich_listing(dict(l))
+        print(f"  no_vivienda={e.get('is_non_housing')} | {l['price']} € | {l.get('m2')} m2 | {' '.join(str(l['title']).split())[:70]} | {l['url']}")
