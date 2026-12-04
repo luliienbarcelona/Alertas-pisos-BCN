@@ -80,7 +80,9 @@ def _scrape_page(url: str):
             "beds": int(rooms_match.group(1)) if rooms_match else None,
             "url": href,
             "source": "aProperties",
-            "is_short_term": _looks_like_short_term(text),
+            # solo el encabezado de la card: la descripcion larga dice "turistico", "temporada", etc.
+            # hablando del barrio y ocultaba pisos normales
+            "is_short_term": _looks_like_short_term(text[:110]),
         })
 
     return listings, len(anchors)

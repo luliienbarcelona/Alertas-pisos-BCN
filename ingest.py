@@ -67,7 +67,7 @@ def ingest(listings, store):
             seen[key] = listing.get("source")
         if hidden:  # solo para el log: por que se oculta (se cuenta aunque ya estuviera guardado)
             hidden_info.setdefault(listing["hidden_reason"], []).append(
-                f"{listing.get('source')} | {price} € | {(listing.get('title') or '')[:70]}")
+                f"{listing.get('source')} | {price} € | {(listing.get('title') or '').strip()[:50]} | {listing.get('url')}")
 
         if key not in known:
             rows[key] = _row(listing, key)
@@ -97,6 +97,6 @@ def ingest(listings, store):
         except Exception as e:
             print(f"[ingest] no pude marcar anuncios vistos: {e}")
     for reason, examples in hidden_info.items():
-        print(f"[ingest] ocultos por {reason}: {len(examples)} (ej: {' || '.join(examples[:3])})")
+        print(f"[ingest] ocultos por {reason}: {len(examples)} (ej: {' || '.join(' '.join(e.split()) for e in examples[:4])})")
     summary["new_keys"] = new_keys
     return summary
