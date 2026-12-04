@@ -69,6 +69,11 @@ La primera corrida de cada fuente es silenciosa.
 - En Telegram, con tu bot: `/pendientes` ve la lista, `/invitar 3 ig-story` crea la invitación y
   te devuelve el link personal para reenviar. `/stats` muestra los números.
 
+## Avisos de personas nuevas
+Cada vez que alguien se anota en la lista de espera, el bot te manda un mensaje con su nombre, mail,
+qué busca y de dónde viene (la etiqueta `?t=` del link). El mensaje trae un botón **✅ Invitar**: con un
+toque se crea su acceso y se le manda el mail. También podés usar `/pendientes` y `/invitar <id>`.
+
 ## Feedback de la beta
 - Cada aviso trae botones 👍 Útil / 👎 No me sirve. Los votos se guardan en la tabla `feedback`.
 - Cualquier mensaje (o `/feedback <texto>`) que una persona vinculada le escriba al bot te llega por Telegram con su nombre.

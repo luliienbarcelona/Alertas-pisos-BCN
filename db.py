@@ -136,7 +136,7 @@ class SupabaseDB:
 
     # --- administracion ---
     def waitlist_pending(self, limit=20):
-        return self._req("GET", "waitlist", {"select": "id,name,email,looking_for,created_at",
+        return self._req("GET", "waitlist", {"select": "id,name,email,looking_for,source_tag,newsletter,created_at",
                                              "invited": "eq.false", "order": "id.asc",
                                              "limit": str(limit)})
 

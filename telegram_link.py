@@ -13,7 +13,7 @@ Personas:
   /ayuda
 Administradora (chat de ADMIN_CHAT_ID):
   /stats           numeros de la beta (lista de espera, activas, visitas)
-  /pendientes      lista la lista de espera
+  /pendientes      lista la lista de espera (y cada persona nueva te llega sola, con boton "Invitar")
   /invitar <id> [etiqueta]   crea la invitacion y devuelve el link para reenviar
 """
 import html
@@ -36,6 +36,8 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     """send_invite(email, name, link): envia la invitacion por mail (o None si no hay SMTP)."""
     cb = update.get("callback_query")
     if cb:
+        if (cb.get("data") or "").startswith("inv:"):
+            return handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite)
         return handle_vote(db, tg, cb)
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
@@ -95,27 +97,63 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             if not w:
                 reply("Uso: /invitar <id> [etiqueta]")
                 return
-            user = db.create_user(w["name"], w["email"], tag.strip() or None, w["id"],
-                                  newsletter=bool(w.get("newsletter")))
-            link = f"{landing_url}?c={user['code']}"
-            sent, err = False, ""
-            if send_invite:
-                try:
-                    send_invite(w["email"], w["name"], link)
-                    sent = True
-                except Exception as e:  # el mail nunca debe perder la invitacion
-                    err = str(e)[:200]
-                    print(f"[link] no se pudo mandar el mail a {w['email']}: {e}")
-            if sent:
-                reply(f"Invitación enviada por mail a {w['name']} ({w['email']}).\nPor si querés reenviarla vos:\n{link}")
-            else:
-                why = f"Motivo: {html.escape(err)}\n" if err else "No hay SMTP configurado.\n"
-                reply(f"No pude mandar el mail. {why}Invitación para {w['name']}, reenviala vos:\n{link}")
+            reply(do_invite(db, w, tag.strip() or None, landing_url, send_invite))
     elif me and not text.startswith("/"):  # texto libre de una persona vinculada = feedback
         save_feedback(db, tg, me, text, admin_chat_id)
         reply("¡Gracias! Me llegó tu mensaje. 🙌")
     else:
         reply("No entendí. " + HELP)
+
+
+def do_invite(db, w, tag, landing_url, send_invite):
+    """Crea la invitacion de alguien de la lista de espera y le manda el mail. Devuelve el texto para la admin."""
+    if w.get("invited"):
+        return f"{w['name']} ya estaba invitada. Para reenviar el link tenés que usar el mail que ya salió."
+    user = db.create_user(w["name"], w["email"], tag or w.get("source_tag"), w["id"],
+                          newsletter=bool(w.get("newsletter")))
+    link = f"{landing_url}?c={user['code']}"
+    sent, err = False, ""
+    if send_invite:
+        try:
+            send_invite(w["email"], w["name"], link)
+            sent = True
+        except Exception as e:  # el mail nunca debe perder la invitacion
+            err = str(e)[:200]
+            print(f"[link] no se pudo mandar el mail a {w['email']}: {e}")
+    if sent:
+        return f"Invitación enviada por mail a {w['name']} ({w['email']}).\nPor si querés reenviarla vos:\n{link}"
+    why = f"Motivo: {html.escape(err)}\n" if err else "No hay SMTP configurado.\n"
+    return f"No pude mandar el mail. {why}Invitación para {w['name']}, reenviala vos:\n{link}"
+
+
+def notify_new_signups(db, tg, admin_chat_id):
+    """Avisa a la admin de cada persona nueva en la lista de espera, con un boton para invitarla."""
+    if not admin_chat_id:
+        return 0
+    last = int(db.kv_get("wl_notified") or 0)
+    rows = [w for w in db.waitlist_pending(limit=50) if w["id"] > last]
+    for w in rows:
+        origin = f"\nViene de: {html.escape(w['source_tag'])}" if w.get("source_tag") else ""
+        looking = f"\nBusca: {html.escape((w.get('looking_for') or '')[:160])}" if w.get("looking_for") else ""
+        news = "\nQuiere novedades" if w.get("newsletter") else ""
+        tg.send(admin_chat_id, f"🆕 Nueva persona en la lista de espera (#{w['id']}):\n"
+                               f"{html.escape(w['name'])} ({html.escape(w['email'])}){looking}{origin}{news}",
+                buttons=[[("✅ Invitar", f"inv:{w['id']}")]])
+    if rows:
+        db.kv_set("wl_notified", max(w["id"] for w in rows))
+    return len(rows)
+
+
+def handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite):
+    """Boton "Invitar" del aviso de nueva persona. Solo funciona desde el chat de la admin."""
+    m = re.fullmatch(r"inv:(\d{1,18})", cb.get("data") or "")
+    chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
+    if not m or str(chat_id) != str(admin_chat_id):
+        tg.answer_callback(cb.get("id"), "")
+        return
+    w = db.waitlist_get(m.group(1))
+    tg.answer_callback(cb.get("id"), "Invitando...")
+    tg.send(chat_id, do_invite(db, w, None, landing_url, send_invite) if w else "No encontré esa persona.")
 
 
 def save_feedback(db, tg, user, text, admin_chat_id):
@@ -156,6 +194,7 @@ def run_once(db, tg, landing_url="", send_invite=None):
     n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite)
     print(f"[link] {n} mensajes procesados")
     print(f"[link] {send_surveys(db, tg)} encuestas enviadas")
+    print(f"[link] {notify_new_signups(db, tg, os.environ.get('TELEGRAM_CHAT_ID'))} personas nuevas avisadas")
     return n
 
 

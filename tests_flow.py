@@ -161,3 +161,28 @@ class RunOnce(unittest.TestCase):
         from telegram_link import run_once
         db = MemoryDB(); tg = FakeTG(); tg.get_updates = lambda offset=0: []
         self.assertEqual(run_once(db, tg, landing_url="https://l"), 0)
+
+
+class SignupAlerts(unittest.TestCase):
+    def setUp(self):
+        self.db = MemoryDB(); self.tg = FakeTG()
+        self.db.waitlist[1] = {"id": 1, "name": "Ana", "email": "ana@x.com", "looking_for": "2 hab en Gràcia",
+                               "invited": False, "newsletter": False, "source_tag": "ig-story"}
+    def test_admin_is_told_once_with_invite_button(self):
+        from telegram_link import notify_new_signups
+        self.assertEqual(notify_new_signups(self.db, self.tg, "99"), 1)
+        self.assertEqual(notify_new_signups(self.db, self.tg, "99"), 0)
+        self.assertIn("ig-story", self.tg.sent[-1][1]); self.assertEqual(self.tg.buttons[-1][0][0][1], "inv:1")
+        self.db.waitlist[2] = {"id": 2, "name": "Bea", "email": "b@x.com", "invited": False}
+        self.assertEqual(notify_new_signups(self.db, self.tg, "99"), 1)
+    def test_button_invites_only_from_admin_and_only_once(self):
+        sent = []
+        def press(chat):
+            cb = {"id": "c", "data": "inv:1", "message": {"chat": {"id": chat}}}
+            handle_update(self.db, self.tg, {"update_id": 1, "callback_query": cb}, "99", "https://l",
+                          send_invite=lambda *a: sent.append(a))
+        press(555); self.assertEqual(sent, [])            # alguien que no es la admin
+        press(99); self.assertEqual(len(sent), 1)         # la admin
+        press(99); self.assertEqual(len(sent), 1)         # segundo toque: no duplica
+        self.assertIn("ya estaba invitada", self.tg.sent[-1][1])
+        self.assertEqual(self.db.users[1]["source_tag"], "ig-story")
