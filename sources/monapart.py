@@ -99,6 +99,7 @@ def scrape_all_zones():
         resp = requests.get(API_URL, headers={**REQUEST_HEADERS, "Accept": "application/json"}, timeout=30)
         resp.raise_for_status()
         results = resp.json().get("results", [])
+        print(f"[monapart] http {resp.status_code}, {len(results)} resultados de la API")
     except (requests.RequestException, ValueError) as e:
         print(f"[monapart] Error al pedir la API: {e}")
         raise  # que main.run_citywide lo cuente como error de la fuente

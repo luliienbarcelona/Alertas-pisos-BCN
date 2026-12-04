@@ -38,6 +38,7 @@ def _scrape_page(url: str):
 
     soup = BeautifulSoup(resp.text, "html.parser")
     anchors = soup.find_all("a", href=CARD_HREF_RE)
+    print(f"[selekta] http {resp.status_code}, {len(resp.text)} bytes, {len(anchors)} links de fichas")
 
     for a in anchors:
         href = a.get("href")
