@@ -62,13 +62,14 @@ def ingest(listings, store):
 
         if key in rows:
             continue  # repetido dentro de la misma corrida
+        if hidden:  # solo para el log: por que se oculta (se cuenta aunque ya estuviera guardado)
+            hidden_info.setdefault(listing["hidden_reason"], []).append(
+                f"{listing.get('source')} | {price} € | {(listing.get('title') or '')[:70]}")
 
         if key not in known:
             rows[key] = _row(listing, key)
             if hidden:
                 summary["ocultos"] += 1
-                hidden_info.setdefault(listing["hidden_reason"], []).append(
-                    f"{listing.get('source')} | {price} € | {(listing.get('title') or '')[:70]}")
                 continue
             silent = listing.get("source") in new_sources
             events.append(_event(key, "new", price, None, silent))
