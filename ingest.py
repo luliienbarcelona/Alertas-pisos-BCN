@@ -52,6 +52,7 @@ def ingest(listings, store):
     rows, events = {}, []
     summary = {"nuevos": 0, "bajas": 0, "ocultos": 0, "silenciosos": 0}
     new_keys = set()
+    hidden_info = {}  # motivo -> [ejemplos], solo para el log
 
     for listing in listings:
         classify(listing)
@@ -66,6 +67,8 @@ def ingest(listings, store):
             rows[key] = _row(listing, key)
             if hidden:
                 summary["ocultos"] += 1
+                hidden_info.setdefault(listing["hidden_reason"], []).append(
+                    f"{listing.get('source')} | {price} € | {(listing.get('title') or '')[:70]}")
                 continue
             silent = listing.get("source") in new_sources
             events.append(_event(key, "new", price, None, silent))
@@ -81,5 +84,7 @@ def ingest(listings, store):
 
     if rows or events:
         store.write(list(rows.values()), events)
+    for reason, examples in hidden_info.items():
+        print(f"[ingest] ocultos por {reason}: {len(examples)} (ej: {' || '.join(examples[:3])})")
     summary["new_keys"] = new_keys
     return summary
