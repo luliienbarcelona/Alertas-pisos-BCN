@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write   # para guardar el estado (health.json, etc.) en el repo
+  actions: write    # para que el job se vuelva a lanzar solo al terminar
 
 # Los lanzamientos se encolan y corren uno atras del otro: sin huecos aunque GitHub demore el cron.
 concurrency:
@@ -46,3 +47,12 @@ jobs:
           [ -f health.json ] && git add health.json || true
           git diff --staged --quiet || git commit -m "Actualizar salud de las fuentes [skip ci]"
           ./push_state.sh
+
+      # El cron de GitHub demora horas en repos nuevos. Para no depender de el, al terminar
+      # (o si falla) el job pide su propio relevo; entra a la cola de la concurrencia y arranca
+      # apenas este termina.
+      - name: Relanzarse
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run scrape_fast.yml --repo "$GITHUB_REPOSITORY" --ref main || echo "no pude relanzar"
