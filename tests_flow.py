@@ -145,3 +145,12 @@ class Feedback(unittest.TestCase):
         first = self.db.users[u["id"]]["linked_at"]
         handle_update(self.db, self.tg, self.msg("/start tok12345678", chat=8), "99", "https://l")
         self.assertEqual(self.db.users[u["id"]]["linked_at"], first)
+
+
+class ProjectUrl(unittest.TestCase):
+    def test_normalizes_common_paste_mistakes(self):
+        from db import project_url
+        for raw in ("https://abc.supabase.co", "https://abc.supabase.co/", " https://abc.supabase.co/rest/v1/ ",
+                    "https://abc.supabase.co/rest/v1"):
+            self.assertEqual(project_url(raw), "https://abc.supabase.co")
+        with self.assertRaises(ValueError): project_url("abc.supabase.co")

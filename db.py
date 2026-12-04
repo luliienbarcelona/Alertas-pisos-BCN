@@ -12,6 +12,15 @@ import secrets
 import requests
 
 
+def project_url(url):
+    """Deja solo https://xxxx.supabase.co aunque se haya pegado con /rest/v1, con barra final o con espacios."""
+    from urllib.parse import urlsplit
+    parts = urlsplit((url or "").strip())
+    if not parts.scheme or not parts.netloc:
+        raise ValueError("SUPABASE_URL no es una dirección válida (tiene que ser como https://xxxx.supabase.co)")
+    return f"{parts.scheme}://{parts.netloc}"
+
+
 def auth_headers(key):
     """Las claves nuevas de Supabase (sb_secret_..., sb_publishable_...) viajan
     solo en el header apikey; las viejas (JWT) tambien en Authorization."""
@@ -32,7 +41,7 @@ def new_token():
 
 class SupabaseDB:
     def __init__(self, url, service_key, session=None):
-        self.base = url.rstrip("/") + "/rest/v1"
+        self.base = project_url(url) + "/rest/v1"
         self.http = session or requests.Session()
         self.headers = {**auth_headers(service_key), "Content-Type": "application/json"}
 

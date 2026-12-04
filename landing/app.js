@@ -23,7 +23,7 @@
   }
 
   function rpc(name, args) {
-    return fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
+    return fetch(new URL(C.SUPABASE_URL.trim()).origin + "/rest/v1/rpc/" + name, {
       method: "POST", headers: headers(), body: JSON.stringify(args || {})
     }).then(function (r) {
       return r.text().then(function (t) {

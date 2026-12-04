@@ -21,7 +21,7 @@ import time
 
 import requests
 
-from db import auth_headers
+from db import auth_headers, project_url
 
 # Todas las filas de listings deben tener exactamente estas claves
 # (PostgREST rechaza inserts masivos con claves distintas).
@@ -63,7 +63,7 @@ class SupabaseStore:
     CHUNK = 400
 
     def __init__(self, url, service_key, session=None):
-        self.base = url.rstrip("/") + "/rest/v1"
+        self.base = project_url(url) + "/rest/v1"
         self.http = session or requests.Session()
         self.headers = {**auth_headers(service_key), "Content-Type": "application/json"}
 
