@@ -1353,7 +1353,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-04T16:31:32+00:00",
+    "last_scrape": "2026-12-04T20:14:58+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía playwright ((vía Playwright) tiene precio (ej. 100€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
