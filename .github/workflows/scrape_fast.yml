@@ -1,16 +1,22 @@
-name: Scraper rapido (Tier 1, inmobiliarias verificadas y Fotocasa)
+name: Scraper rapido (Tier 1, en loop cada ~2.5 min + bot de Telegram)
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/30 * * * *"   # solo relanza el job; el trabajo real se repite adentro
   workflow_dispatch: {}
 
 permissions:
   contents: write   # para guardar el estado (health.json, etc.) en el repo
 
+# Los lanzamientos se encolan y corren uno atras del otro: sin huecos aunque GitHub demore el cron.
+concurrency:
+  group: tier1-loop
+  cancel-in-progress: false
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
 
@@ -26,9 +32,14 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-        run: python main.py
+          LANDING_URL: ${{ secrets.LANDING_URL }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
+        run: python run_tier1_loop.py
 
       - name: Guardar salud de las fuentes
+        if: always()
         run: |
           git config user.name "apartment-scraper-bot"
           git config user.email "actions@github.com"

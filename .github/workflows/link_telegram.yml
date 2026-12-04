@@ -1,9 +1,13 @@
-name: Bot de Telegram (vincula cuentas y atiende comandos, cada 5 min)
+name: Bot de Telegram (manual, el scraper rapido ya lo atiende en cada vuelta)
 
+# Antes corria cada 5 min por cron, pero GitHub lo demora mucho. Ahora lo atiende el loop del
+# scraper rapido en cada vuelta (~2.5 min). Este workflow queda para correrlo a mano si hace falta.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch: {}
+
+concurrency:
+  group: tier1-loop
+  cancel-in-progress: false
 
 jobs:
   link:
@@ -24,4 +28,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           LANDING_URL: ${{ secrets.LANDING_URL }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM_NAME: ${{ secrets.SMTP_FROM_NAME }}
         run: python telegram_link.py

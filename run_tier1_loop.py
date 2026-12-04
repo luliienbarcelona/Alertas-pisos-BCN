@@ -17,6 +17,9 @@ se consulta solo 1 de cada FOTOCASA_EVERY iteraciones (~cada 10 min).
 Estado: los anuncios ya no se guardan en archivos del repo sino en la base
 (ver ingest.py). Solo health.json se commitea.
 
+En cada vuelta tambien atiende al bot de Telegram (telegram_link.run_once), asi que vincular
+cuentas, invitar y las encuestas tardan minutos y no dependen del cron de GitHub.
+
 Variables de entorno (opcionales, para pruebas):
   LOOP_INTERVAL_SECONDS (default 150), LOOP_DURATION_SECONDS (default 3300)
 """
@@ -64,7 +67,29 @@ def commit_state(files, message: str) -> bool:
         return False
 
 
+def _make_bot():
+    """Arma el bot (Telegram + base) una sola vez. Devuelve una funcion que atiende una pasada,
+    o None si faltan las variables de entorno (por ejemplo en pruebas locales)."""
+    try:
+        import mailer
+        from config import TELEGRAM_BOT_TOKEN
+        from db import SupabaseDB
+        from telegram_link import run_once
+        from tg import Telegram
+        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
+        if not (url and key and TELEGRAM_BOT_TOKEN):
+            return None
+        db, tg = SupabaseDB(url, key), Telegram(TELEGRAM_BOT_TOKEN)
+        landing = os.environ.get("LANDING_URL", "")
+        invite = mailer.send_invite if mailer.configured() else None
+        return lambda: run_once(db, tg, landing_url=landing, send_invite=invite)
+    except Exception as e:
+        print(f"[loop] no pude armar el bot: {e}")
+        return None
+
+
 def main():
+    bot = _make_bot()
     deadline = time.monotonic() + DURATION
     i = 0
     print(f"[loop] arrancando: intervalo {INTERVAL}s, duracion {DURATION}s")
@@ -75,6 +100,12 @@ def main():
             tier1.main(include_fotocasa=(i % FOTOCASA_EVERY == 0))
         except Exception as e:
             print(f"[loop] la iteracion {i} fallo: {e}")
+
+        if bot:  # el bot corre en cada vuelta: vincular cuentas e invitar no espera al cron de GitHub
+            try:
+                bot()
+            except Exception as e:
+                print(f"[loop] el bot fallo en la iteracion {i}: {e}")
 
         if _dirty("health.json"):
             commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
