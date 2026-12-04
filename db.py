@@ -96,6 +96,9 @@ class SupabaseDB:
         return rows[0] if rows else None
 
     def link_user(self, user_id, chat_id, cursor, first=False):
+        # un chat solo puede estar en una cuenta: si ya estaba en otra, se la suelta
+        self._req("PATCH", "users", {"telegram_chat_id": f"eq.{chat_id}", "id": f"neq.{user_id}"},
+                  {"telegram_chat_id": None})
         body = {"telegram_chat_id": chat_id, "cursor_event_id": cursor, "status": "active"}
         if first:
             body["linked_at"] = datetime.now(timezone.utc).isoformat()
@@ -214,6 +217,9 @@ class MemoryDB:
         return next((copy.deepcopy(u) for u in self.users.values() if u["telegram_chat_id"] == chat_id), None)
 
     def link_user(self, user_id, chat_id, cursor, first=False):
+        for uid, u in self.users.items():
+            if uid != user_id and u.get("telegram_chat_id") == chat_id:
+                u["telegram_chat_id"] = None
         self.users[user_id].update(telegram_chat_id=chat_id, cursor_event_id=cursor, status="active")
         if first:
             self.users[user_id]["linked_at"] = datetime.now(timezone.utc)

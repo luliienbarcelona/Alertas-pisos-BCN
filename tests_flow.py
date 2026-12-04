@@ -186,3 +186,14 @@ class SignupAlerts(unittest.TestCase):
         press(99); self.assertEqual(len(sent), 1)         # segundo toque: no duplica
         self.assertIn("ya estaba invitada", self.tg.sent[-1][1])
         self.assertEqual(self.db.users[1]["source_tag"], "ig-story")
+
+
+class TestRelinkSameChat(unittest.TestCase):
+    def test_chat_pasa_a_la_cuenta_nueva(self):
+        from db import MemoryDB
+        db = MemoryDB()
+        a = db.create_user("A", "a@x.com", None)
+        b = db.create_user("B", "b@x.com", None)
+        db.link_user(a["id"] if isinstance(a, dict) else a, 5, 0)
+        db.link_user(b["id"] if isinstance(b, dict) else b, 5, 0)
+        self.assertEqual(db.user_by_chat(5)["email"], "b@x.com")
