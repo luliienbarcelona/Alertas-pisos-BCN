@@ -142,6 +142,57 @@ window.BARRIOS = {
     "El Clot",
     "El Camp de l'Arpa del Clot"
    ]
+  },
+  {
+   "label": "Eixample (todo)",
+   "barrios": [
+    "La Dreta de l'Eixample",
+    "L'Antiga Esquerra de l'Eixample",
+    "La Nova Esquerra de l'Eixample",
+    "Sant Antoni",
+    "Fort Pienc",
+    "La Sagrada Família"
+   ]
+  },
+  {
+   "label": "Gràcia (toda)",
+   "barrios": [
+    "La Vila de Gràcia",
+    "El Camp d'en Grassot i Gràcia Nova",
+    "La Salut",
+    "Vallcarca i els Penitents",
+    "El Coll"
+   ]
+  },
+  {
+   "label": "Sagrada Família",
+   "barrios": [
+    "La Sagrada Família"
+   ]
+  },
+  {
+   "label": "Sant Antoni",
+   "barrios": [
+    "Sant Antoni"
+   ]
+  },
+  {
+   "label": "El Born y la Ribera",
+   "barrios": [
+    "Sant Pere, Santa Caterina i la Ribera"
+   ]
+  },
+  {
+   "label": "Barceloneta",
+   "barrios": [
+    "La Barceloneta"
+   ]
+  },
+  {
+   "label": "Poble-sec",
+   "barrios": [
+    "El Poble-sec"
+   ]
   }
  ]
 };
