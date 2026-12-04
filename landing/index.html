@@ -4,36 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#006048">
 <title>Alerta de pisos BCN</title>
 <meta name="description" content="Te aviso por Telegram apenas se publica un piso nuevo en Barcelona que encaja con lo que buscás.">
 <style>
+  /* Tipografías propias (sin Google Fonts: no se manda la IP de nadie a terceros) */
+  @font-face { font-family: "Playfair Display"; font-weight: 400; font-display: swap; src: url(fonts/playfair-display-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Playfair Display"; font-weight: 600; font-display: swap; src: url(fonts/playfair-display-latin-600-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Poppins"; font-weight: 400; font-display: swap; src: url(fonts/poppins-latin-400-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Poppins"; font-weight: 500; font-display: swap; src: url(fonts/poppins-latin-500-normal.woff2) format("woff2"); }
+  @font-face { font-family: "Poppins"; font-weight: 600; font-display: swap; src: url(fonts/poppins-latin-600-normal.woff2) format("woff2"); }
   :root {
+    --serif: "Playfair Display", ui-serif, Georgia, "Times New Roman", serif;
+    --sans: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --brand: #006048;
     --bg: #faf8f5; --surface: #ffffff; --ink: #1d1b19; --muted: #6b665f; --line: #e7e2da;
-    --accent: #e8552d; --accent-ink: #ffffff; --accent-soft: #fdeee9; --ok: #1f7a4d; --err: #b3261e;
+    --accent: #006048; --accent-ink: #ffffff; --accent-soft: #e2efe9; --ok: #1f7a4d; --err: #b3261e;
     --radius: 14px; --shadow: 0 1px 2px rgba(29,27,25,.06), 0 8px 24px rgba(29,27,25,.06);
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #141312; --surface: #1d1b19; --ink: #f3efe9; --muted: #a39d94; --line: #2e2b27;
-            --accent: #ff7a50; --accent-ink: #1a0f0a; --accent-soft: #2b1b15; --ok: #5bd18f; --err: #ff8a80;
+            --accent: #4cc9a0; --accent-ink: #03241a; --accent-soft: #14281f; --ok: #5bd18f; --err: #ff8a80;
             --shadow: none; }
   }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5;
-         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 28px 16px 64px; }
-  .brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 32px; }
-  .brand .name { font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; }
-  .brand a { color: var(--muted); font-size: 14px; text-decoration: none; border-bottom: 1px solid var(--line); }
-  .brand a:hover { color: var(--accent); border-color: var(--accent); }
+         font: 15.5px/1.6 var(--sans); }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+  .top { background: var(--brand); color: #fff; }
+  .top-in { max-width: 640px; margin: 0 auto; padding: 22px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .mark { display: flex; flex-direction: column; line-height: 1.05; }
+  .wm { font-family: var(--serif); font-weight: 400; font-size: clamp(24px, 6.5vw, 30px); letter-spacing: .005em; }
+  .by { font-size: 12.5px; opacity: .82; margin-top: 5px; letter-spacing: .02em; }
+  .top a { color: #fff; font-size: 13px; text-decoration: none; opacity: .9; border-bottom: 1px solid rgba(255,255,255,.4); white-space: nowrap; }
+  .top a:hover { opacity: 1; border-color: #fff; }
   .note { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin: 0 0 22px; }
   .byline { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; font-size: 14px; color: var(--muted); }
   .byline .avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-                    display: grid; place-items: center; font-weight: 700; font-family: ui-serif, Georgia, serif; }
+                    display: grid; place-items: center; font-weight: 600; font-family: var(--serif); }
   .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
-  h1 { font-family: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700;
-       font-size: clamp(30px, 8vw, 42px); line-height: 1.1; letter-spacing: -.02em; margin: 0 0 14px; }
-  h2 { font-size: 18px; margin: 0 0 4px; letter-spacing: -.01em; }
+  h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(32px, 8.5vw, 44px); line-height: 1.12; letter-spacing: -.005em; margin: 0 0 16px; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 0 0 4px; letter-spacing: -.01em; }
   p { margin: 0 0 12px; }
   .lead { font-size: 18px; color: var(--muted); margin-bottom: 24px; }
   .muted { color: var(--muted); font-size: 14px; }
@@ -79,6 +91,10 @@
   .spin { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   [hidden] { display: none !important; }
+  .kofi { display: block; text-align: center; text-decoration: none; color: var(--ink); background: var(--accent-soft);
+          border-radius: 12px; padding: 14px 16px; font-size: 14.5px; margin-top: 8px; }
+  .kofi b { color: var(--accent); }
+  .kofi:hover { outline: 2px solid var(--accent); }
   footer { margin-top: 28px; }
   footer details { font-size: 14px; color: var(--muted); }
   footer summary { cursor: pointer; font-weight: 600; }
@@ -86,8 +102,11 @@
 </style>
 </head>
 <body>
+<header class="top"><div class="top-in">
+  <div class="mark"><span class="wm" id="app-name">Alerta de pisos BCN</span><span class="by">por Luli en Barcelona</span></div>
+  <a id="ig-link" href="https://instagram.com/luliienbarcelona" target="_blank" rel="noopener">@luliienbarcelona</a>
+</div></header>
 <main>
-  <div class="brand"><span class="name"><span class="dot" aria-hidden="true"></span><span id="app-name">Alerta de pisos BCN</span></span><a id="ig-link" href="https://instagram.com/luliienbarcelona" target="_blank" rel="noopener">@luliienbarcelona</a></div>
 
   <!-- Cargando -->
   <section id="view-loading" aria-live="polite"><div class="spin" role="status" aria-label="Cargando"></div></section>
@@ -179,6 +198,7 @@
     <h1>¡Listo! Ya estás recibiendo avisos.</h1>
     <p class="lead">Cuando aparezca un piso que encaje con lo que buscás, te llega por Telegram con el link a la inmobiliaria. Podés pausar los avisos con /pausar en el bot.</p>
     <div class="card"><h2>Tus filtros</h2><div class="summary" id="summary-done"></div></div>
+    <a class="kofi" href="https://ko-fi.com/luliienberlin" target="_blank" rel="noopener">☕ Es gratis, pero si te sirvió y querés aportar, <b>invitame un cafecito</b></a>
   </section>
 
   <footer>
@@ -187,6 +207,7 @@
       <p>Guardo tu nombre, email, filtros de búsqueda y tu identificador de Telegram, solo para enviarte estos avisos y mejorar la beta. No los comparto ni los vendo. Tampoco uso cookies de seguimiento: solo cuento visitas anónimas a esta página. Podés borrar tu cuenta y todos tus datos cuando quieras escribiendo /borrarme al bot<span id="contact-line"></span>.</p>
       <p>Los avisos llevan directamente a la web de cada inmobiliaria: no copio sus fotos ni sus textos.</p>
     </details>
+    <p class="muted" style="margin-top:14px">Hecho con cariño por Luli. <a href="https://ko-fi.com/luliienberlin" target="_blank" rel="noopener" style="color:var(--accent)">Invitame un cafecito ☕</a></p>
   </footer>
 </main>
 

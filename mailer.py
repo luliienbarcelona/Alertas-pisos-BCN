@@ -43,7 +43,7 @@ def build_invite(to_email, name, link, from_addr, from_name):
         "<p>Ya podés entrar a la beta de <b>Alerta de pisos BCN</b>. Con tu link personal elegís "
         "qué buscás (zonas, precio, metros) y conectás Telegram para recibir los avisos apenas se "
         "publique un piso nuevo.</p>"
-        f'<p><a href="{safe_link}" style="display:inline-block;background:#e8552d;color:#fff;'
+        f'<p><a href="{safe_link}" style="display:inline-block;background:#006048;color:#fff;'
         'padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Entrar a la beta</a></p>'
         f'<p style="color:#6b665f;font-size:13px">Si el botón no anda, copiá este link: {safe_link}<br>'
         "Es personal, no lo compartas. Cualquier cosa, respondé este mail.</p>"
