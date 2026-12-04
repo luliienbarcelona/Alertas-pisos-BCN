@@ -95,12 +95,23 @@ def parse_results(results: list) -> list:
 
 
 def scrape_all_zones():
-    try:
-        resp = requests.get(API_URL, headers={**REQUEST_HEADERS, "Accept": "application/json"}, timeout=30)
-        resp.raise_for_status()
-        results = resp.json().get("results", [])
-        print(f"[monapart] http {resp.status_code}, {len(results)} resultados de la API")
-    except (requests.RequestException, ValueError) as e:
-        print(f"[monapart] Error al pedir la API: {e}")
-        raise  # que main.run_citywide lo cuente como error de la fuente
-    return parse_results(results)
+    last = None
+    for attempt in range(3):  # la API a veces tarda mas de 30 s: se reintenta con mas margen
+        try:
+            resp = requests.get(API_URL, headers={**REQUEST_HEADERS, "Accept": "application/json"},
+                                timeout=60)
+            resp.raise_for_status()
+            results = resp.json().get("results", [])
+            break
+        except (requests.RequestException, ValueError) as e:
+            last = e
+            print(f"[monapart] intento {attempt + 1} fallo: {e}")
+    else:
+        raise last  # que main.run_citywide lo cuente como error de la fuente
+    from collections import Counter
+    print(f"[monapart] http {resp.status_code}, {len(results)} resultados de la API; "
+          f"estados={dict(Counter((x.get('status') or 'libre') for x in results))}; "
+          f"tipos={dict(Counter((x.get('estateType') or '?') for x in results))}")
+    out = parse_results(results)
+    print(f"[monapart] {len(out)} anuncios disponibles en Barcelona")
+    return out

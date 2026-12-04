@@ -38,6 +38,7 @@ def scrape_all_zones():
 
     soup = BeautifulSoup(resp.text, "html.parser")
     anchors = soup.find_all("a", href=CARD_HREF_RE)
+    print(f"[finques_bou] http {resp.status_code}, {len(resp.text)} bytes, {len(anchors)} links de fichas")
 
     seen_urls = set()
     for a in anchors:

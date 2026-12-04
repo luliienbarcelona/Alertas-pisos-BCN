@@ -18,14 +18,16 @@
     "domain": "marchfinques.com",
     "rental_url": "https://www.marchfinques.com/alquiler/es/",
     "source_type": "agency",
-    "scraper_type": "custom",
-    "module": "finques_march",
-    "tier": 1,
+    "scraper_type": "playwright",
+    "module": null,
+    "tier": 2,
     "active": true,
     "last_scrape": null,
     "last_new_listing": null,
     "failure_count": 0,
-    "notes": "Citywide, filtra pisos (excluye parking/local)."
+    "notes": "Con requests da 403 (bloquea a GitHub). Se prueba con navegador real.",
+    "href_pattern": "/ficha/piso/barcelona/[^\\\"']+/es/",
+    "domain_prefix": "https://www.marchfinques.com"
   },
   {
     "name": "Finques Bou",

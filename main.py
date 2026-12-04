@@ -72,7 +72,6 @@ def main(include_fotocasa: bool = False):  # Fotocasa nunca funciono (anti-bots)
 
     print("Scrapeando fuentes citywide (long term)...")
     run_citywide(loca_barcelona.scrape_all_zones, "Loca Barcelona", all_listings, health_state, health_alerts)
-    run_citywide(finques_march.scrape_all_zones, "Finques March", all_listings, health_state, health_alerts)
     run_citywide(finques_bou.scrape_all_zones, "Finques Bou", all_listings, health_state, health_alerts)
     run_citywide(aproperties.scrape_all_zones, "aProperties", all_listings, health_state, health_alerts)
     run_citywide(finques_grau.scrape_all_zones, "Finques Grau", all_listings, health_state, health_alerts)
