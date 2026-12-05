@@ -285,3 +285,20 @@ class TestVigilante(unittest.TestCase):
         watchdog.check(db, tg, "1", now)
         self.assertEqual(len(tg.sent), 2)          # aviso de recuperacion
         watchdog.check(db, tg, "1", now); self.assertEqual(len(tg.sent), 2)
+
+
+class TestVotoGuardaElLink(unittest.TestCase):
+    def test_voto_con_link_del_piso(self):
+        from db import MemoryDB
+        from telegram_link import handle_vote
+        db = MemoryDB()
+        u = db.add_user(filters={})
+        db.link_user(u["id"], 9, 0)
+        class T:
+            def answer_callback(s, *a, **k): s.last = a
+        t = T()
+        cb = {"id": "1", "data": "v:dn:0", "message": {"chat": {"id": 9},
+              "text": "DISPONIBLE AHORA\\nLes Corts\\nhttps://x.com/piso-1"}}
+        handle_vote(db, t, cb)
+        self.assertEqual(db.feedback[-1]["message"], "https://x.com/piso-1")
+        self.assertEqual(db.feedback[-1]["kind"], "vote_down")

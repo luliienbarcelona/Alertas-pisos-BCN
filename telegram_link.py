@@ -55,7 +55,8 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
              + "Desde ahora te aviso de cada piso nuevo o que baje de precio.")
     tg.send(chat_id, intro)
     for l in shown:
-        res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"))
+        res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"),
+                      buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]])
         if res == "blocked":
             break
         sleep(0.1)
@@ -206,7 +207,11 @@ def handle_vote(db, tg, cb):
     chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
     me = db.user_by_chat(chat_id) if chat_id is not None and m else None
     if me:
-        db.add_feedback(me["id"], "vote_up" if m.group(1) == "up" else "vote_down", event_id=int(m.group(2)))
+        # el voto guarda tambien el link del piso (sale del texto del aviso): los avisos de
+        # "disponible ahora" no tienen numero de evento, y asi se sabe de que piso es cada voto
+        link = re.search(r"https?://\S+", (cb.get("message") or {}).get("text") or "")
+        db.add_feedback(me["id"], "vote_up" if m.group(1) == "up" else "vote_down",
+                        message=link.group(0) if link else None, event_id=int(m.group(2)))
     tg.answer_callback(cb.get("id"), "¡Gracias por tu voto!" if me else "")
 
 
