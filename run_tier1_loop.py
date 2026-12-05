@@ -34,7 +34,7 @@ INTERVAL = int(os.environ.get("LOOP_INTERVAL_SECONDS", "150"))
 DURATION = int(os.environ.get("LOOP_DURATION_SECONDS", str(55 * 60)))
 FOTOCASA_EVERY = 4
 MIN_SLEEP = 20
-BOT_EVERY = int(os.environ.get("BOT_EVERY_SECONDS", "20"))  # el bot atiende mas seguido que el scraper
+BOT_EVERY = int(os.environ.get("BOT_EVERY_SECONDS", "8"))  # el bot atiende mas seguido que el scraper
 SAFETY_MARGIN = 30  # no arrancar una iteracion si no hay tiempo de terminarla
 
 
@@ -89,27 +89,33 @@ def _make_bot():
         return None
 
 
-def _sleep_with_bot(seconds, bot):
-    """Espera `seconds` atendiendo al bot cada BOT_EVERY segundos (sin tocar las inmobiliarias),
-    asi vincular o invitar responde en ~20 s en vez de esperar la proxima vuelta del scraper."""
-    end = time.monotonic() + seconds
-    while True:
-        left = end - time.monotonic()
-        if left <= 0:
-            return
-        time.sleep(min(BOT_EVERY, left) if bot else left)
-        if bot and end - time.monotonic() > 1:
+def _start_bot_thread(bot, stop):
+    """El bot corre en su propio hilo durante todo el job, sin esperar a que termine cada vuelta
+    del scraper (que dura ~2 min): asi los botones 👍/👎, el vinculo y las invitaciones responden
+    en unos segundos."""
+    import threading
+
+    def loop():
+        while not stop.is_set():
             try:
                 bot(quiet=True)
             except Exception as e:
                 print(f"[loop] el bot fallo: {e}")
+            stop.wait(BOT_EVERY)
+
+    t = threading.Thread(target=loop, name="bot", daemon=True)
+    t.start()
+    return t
 
 
 def main():
     bot = _make_bot()
     deadline = time.monotonic() + DURATION
     i = 0
-    print(f"[loop] arrancando: intervalo {INTERVAL}s, duracion {DURATION}s")
+    print(f"[loop] arrancando: intervalo {INTERVAL}s, duracion {DURATION}s, bot cada {BOT_EVERY}s")
+    import threading
+    stop = threading.Event()
+    bot_thread = _start_bot_thread(bot, stop) if bot else None
     while True:
         started = time.monotonic()
         print(f"\n[loop] iteracion {i} ({time.strftime('%H:%M:%S')})")
@@ -117,12 +123,6 @@ def main():
             tier1.main(include_fotocasa=False)  # Fotocasa siempre da 0 (anti-bots): no se pide
         except Exception as e:
             print(f"[loop] la iteracion {i} fallo: {e}")
-
-        if bot:  # el bot corre en cada vuelta: vincular cuentas e invitar no espera al cron de GitHub
-            try:
-                bot()
-            except Exception as e:
-                print(f"[loop] el bot fallo en la iteracion {i}: {e}")
 
         if _dirty("health.json"):
             commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
@@ -132,8 +132,11 @@ def main():
         wait = max(INTERVAL - elapsed, MIN_SLEEP) + random.uniform(0, 15)
         if time.monotonic() + wait + SAFETY_MARGIN >= deadline:
             break
-        _sleep_with_bot(wait, bot)
+        time.sleep(wait)
 
+    stop.set()
+    if bot_thread:
+        bot_thread.join(timeout=30)
     commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
     print(f"[loop] listo, {i} iteraciones")
 
