@@ -136,17 +136,28 @@ class SupabaseDB:
 
     def users_report(self):
         users = self._req("GET", "users", {"select": "id,name,email,source_tag,status,telegram_chat_id,"
-                                                      "alerts_sent,backlog_sent,filters_saved_at", "order": "id"})
+                                                      "alerts_sent,backlog_sent,filters_saved_at,is_test", "order": "id"})
         votes = self._req("GET", "feedback", {"select": "user_id,kind"})
         return _report(users, votes)
 
     def reset_beta(self):
         """Borra lista de espera, cuentas (y su feedback, en cascada) y visitas. No toca pisos ni eventos."""
-        for table in ("waitlist", "users", "visits"):
-            self._req("DELETE", table, {"id": "gt.0"})
+        self._req("DELETE", "waitlist", {"id": "gt.0"})
+        self._req("DELETE", "users", {"id": "gt.0", "is_test": "eq.false"})
+        self._req("DELETE", "visits", {"id": "gt.0"})
+
+    def set_test_by_email(self, email, flag):
+        """Marca (o desmarca) como cuenta de prueba las cuentas de ese mail. Devuelve cuantas cambio."""
+        email = (email or "").strip().lower()
+        users = [u for u in self._req("GET", "users", {"select": "id,email", "email": f"ilike.{email}"})
+                 if (u.get("email") or "").strip().lower() == email]
+        for u in users:
+            self._req("PATCH", "users", {"id": f"eq.{u['id']}"}, {"is_test": bool(flag)})
+        return len(users)
 
     def feedback_summary(self):
-        rows = self._req("GET", "feedback", {"select": "kind"})
+        tests = {u["id"] for u in self._req("GET", "users", {"select": "id", "is_test": "eq.true"})}
+        rows = [r for r in self._req("GET", "feedback", {"select": "kind,user_id"}) if r.get("user_id") not in tests]
         out = {"votos_utiles": 0, "votos_no_sirve": 0, "comentarios": 0}
         for r in rows:
             out[{"vote_up": "votos_utiles", "vote_down": "votos_no_sirve", "text": "comentarios"}[r["kind"]]] += 1
@@ -225,7 +236,7 @@ def _report(users, votes):
         if d is not None:
             d[v["user_id"]] = d.get(v["user_id"], 0) + 1
     return [{"id": u["id"], "name": u.get("name"), "tag": u.get("source_tag"), "status": u.get("status"),
-             "linked": u.get("telegram_chat_id") is not None, "filters": bool(u.get("filters_saved_at") or u.get("filters")),
+             "linked": u.get("telegram_chat_id") is not None, "test": bool(u.get("is_test")), "filters": bool(u.get("filters_saved_at") or u.get("filters")),
              "alerts": int(u.get("alerts_sent") or 0), "backlog": int(u.get("backlog_sent") or 0),
              "up": up.get(u["id"], 0), "down": down.get(u["id"], 0)} for u in users]
 
@@ -335,10 +346,21 @@ class MemoryDB:
                        [{"user_id": f["user_id"], "kind": f["kind"]} for f in self.feedback])
 
     def reset_beta(self):
-        self.waitlist.clear(); self.users.clear(); self.feedback.clear()
+        self.waitlist.clear()
+        keep = {i: u for i, u in self.users.items() if u.get("is_test")}
+        self.users.clear(); self.users.update(keep)
+        self.feedback[:] = [f for f in self.feedback if f["user_id"] in keep]
+
+    def set_test_by_email(self, email, flag):
+        email = (email or "").strip().lower()
+        us = [u for u in self.users.values() if (u.get("email") or "").strip().lower() == email]
+        for u in us:
+            u["is_test"] = bool(flag)
+        return len(us)
 
     def feedback_summary(self):
-        c = lambda k: sum(1 for f in self.feedback if f["kind"] == k)
+        real = [f for f in self.feedback if not self.users.get(f["user_id"], {}).get("is_test")]
+        c = lambda k: sum(1 for f in real if f["kind"] == k)
         return {"votos_utiles": c("vote_up"), "votos_no_sirve": c("vote_down"), "comentarios": c("text")}
 
     def users_due_survey(self, days):
@@ -379,8 +401,9 @@ class MemoryDB:
         return self.waitlist.get(int(wid))
 
     def stats(self):
-        return {"activas": sum(1 for u in self.users.values() if u["status"] == "active"),
-                "invitadas": len(self.users), "lista_de_espera": len(self.waitlist_pending())}
+        real = [u for u in self.users.values() if not u.get("is_test")]
+        return {"activas": sum(1 for u in real if u["status"] == "active"),
+                "invitadas": len(real), "lista_de_espera": len(self.waitlist_pending())}
 
     def create_user(self, name, email, tag, waitlist_id=None, newsletter=False):
         u = self.add_user(name=name, email=email, source_tag=tag, newsletter=newsletter)

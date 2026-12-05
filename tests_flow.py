@@ -357,3 +357,22 @@ class TestContadoresYReset(unittest.TestCase):
         self.assertEqual(len(db.users), 1)                       # solo la admin
         handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/reset confirmar"}}, "1", "https://l/")
         self.assertEqual(len(db.users), 0)
+
+
+class TestCuentaDePrueba(unittest.TestCase):
+    def test_prueba_no_cuenta_y_sobrevive_al_reset(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db, tg = MemoryDB(), T()
+        mine = db.add_user(name="Luli", email="l@x.com", status="active")
+        db.add_user(name="Ana", email="a@x.com", status="active")
+        adm = lambda t: handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": t}}, "1", "https://l/")
+        adm("/prueba l@x.com")
+        self.assertEqual(db.stats()["invitadas"], 1)
+        adm("/usuarios"); self.assertIn("(prueba)", tg.sent[-1])
+        adm("/reset confirmar")
+        self.assertEqual(list(db.users), [mine["id"]])
+        adm("/prueba l@x.com no"); self.assertEqual(db.stats()["invitadas"], 1)

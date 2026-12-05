@@ -16,6 +16,7 @@ Administradora (chat de ADMIN_CHAT_ID):
   /pendientes      lista la lista de espera (y cada persona nueva te llega sola, con boton "Invitar")
   /invitar <id> [etiqueta]   crea la invitacion y devuelve el link para reenviar
   /usuarios        por cuenta: Telegram, filtros, pisos recibidos (avisos y disponibles) y votos
+  /prueba <mail>   marca esa cuenta como de prueba: recibe avisos, no cuenta y no se borra con /reset
   /reset confirmar  deja en cero lista de espera, cuentas, feedback y visitas (para empezar la beta limpia)
   /borrar <mail>   borra cuentas y lista de espera de ese mail (para limpiar pruebas)
 """
@@ -125,7 +126,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
@@ -133,18 +134,28 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         elif cmd == "/usuarios":
             rows = db.users_report()
             reply("\n".join(
-                f"#{r['id']} {r['name'] or '?'}" + (f" [{r['tag']}]" if r["tag"] else "")
+                f"#{r['id']} {r['name'] or '?'}" + (f" [{r['tag']}]" if r["tag"] else "") + (" (prueba)" if r["test"] else "")
                 + f": {'vinculada' if r['linked'] else 'sin Telegram'}, "
                   f"{'con filtros' if r['filters'] else 'sin filtros'} | "
                   f"avisos {r['alerts']}, disponibles {r['backlog']}, 👍{r['up']} 👎{r['down']}"
                 for r in rows) or "Todavía no hay cuentas.")
+        elif cmd == "/prueba":
+            mail, _, off = arg.strip().partition(" ")
+            if "@" not in mail:
+                reply("Uso: /prueba <mail>  (esa cuenta recibe avisos pero no cuenta en las estadísticas ni se borra con /reset). "
+                      "Para sacarle la marca: /prueba <mail> no")
+                return
+            n = db.set_test_by_email(mail, off.strip().lower() != "no")
+            reply(f"Listo: {n} cuenta(s) de {mail} " + ("ya no son de prueba." if off.strip().lower() == "no"
+                  else "marcadas como de prueba: reciben avisos, no cuentan y sobreviven al /reset.") if n
+                  else f"No encontré ninguna cuenta con {mail}.")
         elif cmd == "/reset":
             if arg.strip().lower() != "confirmar":
-                reply("Esto borra TODA la lista de espera, las cuentas, el feedback y las visitas "
+                reply("Esto borra TODA la lista de espera, las cuentas (menos las de prueba), el feedback y las visitas "
                       "(no toca los pisos). Si estás segura, escribí: /reset confirmar")
                 return
             db.reset_beta()
-            reply("Listo: lista de espera, cuentas, feedback y visitas en cero.")
+            reply("Listo: lista de espera, cuentas, feedback y visitas en cero (las cuentas de prueba siguen).")
         elif cmd == "/borrar":
             if "@" not in arg:
                 reply("Uso: /borrar <mail>  (borra cuentas y lista de espera de ese mail)")

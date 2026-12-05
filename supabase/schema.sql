@@ -83,6 +83,9 @@ alter table users    add column if not exists survey_sent_at timestamptz;  -- cu
 alter table users add column if not exists alerts_sent  int not null default 0;
 alter table users add column if not exists backlog_sent int not null default 0;
 
+-- Cuentas de prueba de la admin: reciben avisos pero no cuentan en las estadisticas ni se borran con /reset.
+alter table users add column if not exists is_test boolean not null default false;
+
 -- Feedback de la beta: opiniones libres, votos 👍/👎 a los avisos y respuestas de la encuesta.
 create table if not exists feedback (
   id         bigint generated always as identity primary key,
@@ -213,10 +216,11 @@ returns jsonb
 language sql security definer set search_path = public as $$
   select jsonb_build_object(
     'lista_de_espera', (select count(*) from waitlist where not invited),
-    'invitadas', (select count(*) from users),
-    'con_filtros', (select count(*) from users where filters_saved_at is not null),
-    'activas', (select count(*) from users where status = 'active'),
-    'pausadas', (select count(*) from users where status = 'paused'),
+    'invitadas', (select count(*) from users where not is_test),
+    'con_filtros', (select count(*) from users where filters_saved_at is not null and not is_test),
+    'activas', (select count(*) from users where status = 'active' and not is_test),
+    'pausadas', (select count(*) from users where status = 'paused' and not is_test),
+    'cuentas_de_prueba', (select count(*) from users where is_test),
     'pisos_en_base', (select count(*) from listings where hidden_reason is null),
     'visitas_7d', coalesce((select jsonb_object_agg(event, n) from (
         select event, count(*) n from visits
