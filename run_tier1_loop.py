@@ -89,6 +89,22 @@ def _make_bot():
         return None
 
 
+def _make_heartbeat():
+    """Devuelve una funcion que anota en la base 'el scraper sigue vivo' (kv heartbeat), o None.
+    La lee watchdog.py, que avisa a la admin si pasa mucho tiempo sin señales."""
+    try:
+        from datetime import datetime, timezone
+        from db import SupabaseDB
+        url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
+        if not (url and key):
+            return None
+        db = SupabaseDB(url, key)
+        return lambda: db.kv_set("heartbeat", datetime.now(timezone.utc).isoformat())
+    except Exception as e:
+        print(f"[loop] no pude armar el latido: {e}")
+        return None
+
+
 def _start_bot_thread(bot, stop):
     """El bot corre en su propio hilo durante todo el job, sin esperar a que termine cada vuelta
     del scraper (que dura ~2 min): asi los botones 👍/👎, el vinculo y las invitaciones responden
@@ -110,6 +126,7 @@ def _start_bot_thread(bot, stop):
 
 def main():
     bot = _make_bot()
+    beat = _make_heartbeat()
     deadline = time.monotonic() + DURATION
     i = 0
     print(f"[loop] arrancando: intervalo {INTERVAL}s, duracion {DURATION}s, bot cada {BOT_EVERY}s")
@@ -123,6 +140,11 @@ def main():
             tier1.main(include_fotocasa=False)  # Fotocasa siempre da 0 (anti-bots): no se pide
         except Exception as e:
             print(f"[loop] la iteracion {i} fallo: {e}")
+        if beat:
+            try:
+                beat()
+            except Exception as e:
+                print(f"[loop] no pude anotar el latido: {e}")
 
         if _dirty("health.json"):
             commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")

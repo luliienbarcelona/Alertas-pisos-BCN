@@ -264,3 +264,24 @@ class TestPisosDisponiblesAlVincular(unittest.TestCase):
         tg = self._fake_tg()
         handle_update(db, tg, {"message": {"chat": {"id": 5}, "text": "/start " + u["link_token"]}}, "1", "https://l/")
         self.assertTrue(any("no hay pisos publicados" in s[1] for s in tg.sent))
+
+
+class TestVigilante(unittest.TestCase):
+    def test_avisa_una_vez_y_avisa_la_recuperacion(self):
+        from datetime import datetime, timezone, timedelta
+        from db import MemoryDB
+        import watchdog
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db, tg = MemoryDB(), T()
+        now = datetime.now(timezone.utc)
+        db.kv_set("heartbeat", (now - timedelta(minutes=10)).isoformat())
+        watchdog.check(db, tg, "1", now); self.assertEqual(tg.sent, [])
+        db.kv_set("heartbeat", (now - timedelta(minutes=40)).isoformat())
+        watchdog.check(db, tg, "1", now); watchdog.check(db, tg, "1", now)
+        self.assertEqual(len(tg.sent), 1)          # una sola vez
+        db.kv_set("heartbeat", now.isoformat())
+        watchdog.check(db, tg, "1", now)
+        self.assertEqual(len(tg.sent), 2)          # aviso de recuperacion
+        watchdog.check(db, tg, "1", now); self.assertEqual(len(tg.sent), 2)
