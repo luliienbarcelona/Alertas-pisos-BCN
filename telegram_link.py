@@ -15,6 +15,7 @@ Administradora (chat de ADMIN_CHAT_ID):
   /stats           numeros de la beta (lista de espera, activas, visitas)
   /pendientes      lista la lista de espera (y cada persona nueva te llega sola, con boton "Invitar")
   /invitar <id> [etiqueta]   crea la invitacion y devuelve el link para reenviar
+  /borrar <mail>   borra cuentas y lista de espera de ese mail (para limpiar pruebas)
 """
 import html
 import os
@@ -119,11 +120,17 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
             reply("\n".join(f"{k}: {v}" for k, v in st.items()))
+        elif cmd == "/borrar":
+            if "@" not in arg:
+                reply("Uso: /borrar <mail>  (borra cuentas y lista de espera de ese mail)")
+                return
+            n_users, n_wait = db.delete_by_email(arg.strip())
+            reply(f"Listo: borré {n_users} cuenta(s) y {n_wait} fila(s) de la lista de espera de {arg.strip()}.")
         elif cmd == "/pendientes":
             rows = db.waitlist_pending()
             reply("\n".join(f"#{w['id']} {w['name']} ({w['email']}): {(w.get('looking_for') or '')[:80]}"

@@ -144,6 +144,19 @@ class SupabaseDB:
                 if (w.get("email") or "").strip().lower() == email:
                     self._req("DELETE", "waitlist", {"id": f"eq.{w['id']}"})
 
+    def delete_by_email(self, email):
+        """Borra todo lo de un mail (cuentas y lista de espera). Devuelve (cuentas, filas de lista)."""
+        email = (email or "").strip().lower()
+        users = [u for u in self._req("GET", "users", {"select": "id,email", "email": f"ilike.{email}"})
+                 if (u.get("email") or "").strip().lower() == email]
+        waits = [w for w in self._req("GET", "waitlist", {"select": "id,email", "email": f"ilike.{email}"})
+                 if (w.get("email") or "").strip().lower() == email]
+        for u in users:
+            self._req("DELETE", "users", {"id": f"eq.{u['id']}"})
+        for w in waits:
+            self._req("DELETE", "waitlist", {"id": f"eq.{w['id']}"})
+        return len(users), len(waits)
+
     def kv_get(self, key):
         rows = self._req("GET", "kv", {"select": "value", "key": f"eq.{key}"})
         return rows[0]["value"] if rows else None
@@ -286,6 +299,16 @@ class MemoryDB:
         email = ((u or {}).get("email") or "").strip().lower()
         for wid in [i for i, w in self.waitlist.items() if email and (w.get("email") or "").strip().lower() == email]:
             del self.waitlist[wid]
+
+    def delete_by_email(self, email):
+        email = (email or "").strip().lower()
+        us = [i for i, u in self.users.items() if (u.get("email") or "").strip().lower() == email]
+        ws = [i for i, w in self.waitlist.items() if (w.get("email") or "").strip().lower() == email]
+        for i in us:
+            del self.users[i]
+        for i in ws:
+            del self.waitlist[i]
+        return len(us), len(ws)
 
     def kv_get(self, key):
         return self.kv.get(key)

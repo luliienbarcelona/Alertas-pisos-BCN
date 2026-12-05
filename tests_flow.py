@@ -302,3 +302,20 @@ class TestVotoGuardaElLink(unittest.TestCase):
         handle_vote(db, t, cb)
         self.assertEqual(db.feedback[-1]["message"], "https://x.com/piso-1")
         self.assertEqual(db.feedback[-1]["kind"], "vote_down")
+
+
+class TestBorrarAdmin(unittest.TestCase):
+    def test_borrar_por_mail_solo_admin(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db = MemoryDB(); tg = T()
+        db.waitlist[1] = {"id": 1, "name": "A", "email": "a@x.com", "invited": True}
+        db.create_user("A", "a@x.com", None, waitlist_id=1)
+        handle_update(db, tg, {"message": {"chat": {"id": 5}, "text": "/borrar a@x.com"}}, "1", "https://l/")
+        self.assertEqual(len(db.users), 1)            # una persona cualquiera no puede
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/borrar A@x.com"}}, "1", "https://l/")
+        self.assertEqual((len(db.users), len(db.waitlist)), (0, 0))
+        self.assertIn("1 cuenta", tg.sent[-1])
