@@ -30,6 +30,7 @@ import gzip
 import json
 import os
 import re
+from urllib.parse import urlparse
 
 import requests
 from bs4 import BeautifulSoup
@@ -116,6 +117,59 @@ def _collect_property_urls(entry: dict):
     return property_urls
 
 
+# Municipios del area que NO son Barcelona ciudad: si la ficha es de uno de ellos se descarta,
+# aunque en algun lugar de la pagina aparezca el nombre de un barrio de Barcelona.
+OTHER_TOWNS = (
+    "gava", "gavà", "castelldefels", "viladecans", "badalona", "hospitalet", "l-hospitalet",
+    "cornella", "cornellà", "esplugues", "sant-cugat", "sant cugat", "sitges", "sant-joan-despi",
+    "sant joan despí", "santa-coloma", "santa coloma", "montgat", "el-masnou", "masnou", "premia",
+    "mataro", "mataró", "sabadell", "terrassa", "rubi", "rubí", "molins-de-rei", "sant-adria",
+    "sant adrià", "el-prat", "prat-de-llobregat", "sant-feliu", "sant feliu", "pallejà", "cabrils",
+    "vilassar", "teia", "alella", "tiana", "sant-just", "sant just", "begues", "begues",
+)
+
+
+def parse_property_page(html: str, url: str):
+    """Devuelve (texto, zona, precio, m2, habitaciones) o None.
+
+    La zona se busca en lo que describe a ESTA ficha (URL, titulo, h1, og:title/description),
+    no en toda la pagina: los menus, "propiedades relacionadas" y buscadores traen nombres de
+    barrios y precios de OTROS anuncios (asi un apartamento de Gava aparecia como "Gracia")."""
+    soup = BeautifulSoup(html, "html.parser")
+
+    def meta(name):
+        tag = soup.find("meta", attrs={"property": name}) or soup.find("meta", attrs={"name": name})
+        return (tag.get("content") or "") if tag else ""
+
+    h1 = soup.find("h1")
+    head = " ".join([
+        urlparse(url).path.replace("-", " ").replace("/", " "),
+        soup.title.get_text(" ", strip=True) if soup.title else "",
+        h1.get_text(" ", strip=True) if h1 else "",
+        meta("og:title"), meta("og:description"), meta("description"),
+    ])
+    head_l = head.lower().replace("-", " ")
+    if any(t.replace("-", " ") in head_l for t in OTHER_TOWNS):
+        return None
+
+    main = soup.find("main") or soup.find("article")
+    body_text = (main or soup).get_text(" ", strip=True)
+
+    zone = match_zone(head)
+    if zone is None and "barcelona" in head_l and main is not None:
+        zone = match_zone(body_text)  # el titulo dice Barcelona pero no el barrio: se mira el contenido principal
+    if zone is None:
+        return None
+
+    text = (head + " " + body_text)
+    price_match = PRICE_RE.search(head) or PRICE_RE.search(body_text)
+    m2_match = M2_RE.search(head) or M2_RE.search(body_text)
+    if not (price_match and m2_match):
+        return None
+    rooms_match = ROOMS_RE.search(head) or ROOMS_RE.search(body_text)
+    return text, zone, price_match, m2_match, rooms_match
+
+
 def scrape_agency(entry: dict):
     """Devuelve (listings, ok). Nunca debería levantar excepción hacia
     afuera: un fallo en el sitemap o en una ficha puntual no tiene que
@@ -149,22 +203,14 @@ def scrape_agency(entry: dict):
 
         domain_seen.add(url)  # se marca como evaluada aunque no pase ningún filtro
 
-        soup = BeautifulSoup(resp.text, "html.parser")
-        text = soup.get_text(" ", strip=True)
-
-        zone = match_zone(text)
-        if zone is None:
+        listing = parse_property_page(resp.text, url)
+        if listing is None:
             continue
-
-        price_match = PRICE_RE.search(text)
-        m2_match = M2_RE.search(text)
-        if not (price_match and m2_match):
-            continue
-        rooms_match = ROOMS_RE.search(text)
+        text, zone, price_match, m2_match, rooms_match = listing
 
         listings.append({
             "zone": zone,
-            "title": text[:200],
+            "title": " ".join(text.split())[:200],
             "price": float(price_match.group(1).replace(".", "").replace(",", ".")),
             "m2": float(m2_match.group(1).replace(",", ".")),
             "beds": int(rooms_match.group(1)) if rooms_match else None,

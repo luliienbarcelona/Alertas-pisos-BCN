@@ -39,3 +39,21 @@ class T(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestFichaSitemap(unittest.TestCase):
+    def test_no_confunde_otro_municipio_con_barrio_de_barcelona(self):
+        from sources.sitemap_agency import parse_property_page as P
+        html = ('<html><head><title>Apartamento alquiler en Gavá Mar - Gavá</title></head><body>'
+                '<main><h1>Apartamento en Gavá Mar</h1><p>1.200 € 71 m2</p>'
+                '<aside>Gràcia 1.600 € 136 m2 3 hab.</aside></main></body></html>')
+        self.assertIsNone(P(html, "https://x.es/gava/apartamento-alquiler-en-gava-mar-gava"))
+
+    def test_zona_y_datos_de_la_ficha_propia(self):
+        from sources.sitemap_agency import parse_property_page as P
+        html = ('<html><head><title>Piso en alquiler en Gràcia, Barcelona</title></head><body>'
+                '<nav>Eixample 9.999 € 999 m2</nav><main><h1>Piso en Vila de Gràcia</h1>'
+                '<p>1.450 € 62 m2 2 hab.</p></main></body></html>')
+        r = P(html, "https://x.es/barcelona/piso-gracia")
+        self.assertEqual(r[1], "La Vila de Gràcia")
+        self.assertEqual(r[2].group(1), "1.450")

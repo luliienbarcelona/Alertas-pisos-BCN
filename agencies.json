@@ -2302,5 +2302,25 @@
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 120€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
+  },
+  {
+    "name": "premiumhouses.es",
+    "domain": "premiumhouses.es",
+    "rental_url": "https://www.premiumhouses.es/barcelona-ciudad/fort-pienc",
+    "source_type": "agency",
+    "scraper_type": "sitemap",
+    "module": null,
+    "href_pattern": null,
+    "tier": 2,
+    "active": true,
+    "last_scrape": null,
+    "last_new_listing": null,
+    "failure_count": 0,
+    "notes": "Sumada automáticamente por discovery, vía sitemap (sitemap con 6908 fichas, 3/8 muestreadas OK (ej. https://www.premiumhouses.es/alquilar)). Revisar a mano si conviene afinar el patrón.",
+    "sitemap_urls": [
+      "http://www.premiumhouses.es/sitemap.xml"
+    ],
+    "url_filter_pattern": "alquil|lloguer|rent",
+    "max_new_per_run": 40
   }
 ]
