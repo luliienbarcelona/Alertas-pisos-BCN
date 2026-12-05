@@ -319,3 +319,21 @@ class TestBorrarAdmin(unittest.TestCase):
         handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/borrar A@x.com"}}, "1", "https://l/")
         self.assertEqual((len(db.users), len(db.waitlist)), (0, 0))
         self.assertIn("1 cuenta", tg.sent[-1])
+
+
+class TestVotoVisible(unittest.TestCase):
+    def test_voto_marca_el_boton_y_cambiar_no_cuenta_doble(self):
+        from db import MemoryDB
+        from telegram_link import handle_vote
+        class T:
+            def __init__(s): s.edits = []
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, chat, mid, buttons): s.edits.append(buttons)
+        db = MemoryDB(); u = db.add_user(filters={}); db.link_user(u["id"], 9, 0); t = T()
+        msg = {"chat": {"id": 9}, "message_id": 5, "text": "Piso\nhttps://x.com/p1"}
+        handle_vote(db, t, {"id": "1", "data": "v:up:0", "message": msg})
+        self.assertIn("✅", t.edits[-1][0][0][0])
+        handle_vote(db, t, {"id": "2", "data": "v:dn:0", "message": msg})
+        self.assertIn("✅", t.edits[-1][0][1][0])
+        votos = [f for f in db.feedback if f["kind"].startswith("vote")]
+        self.assertEqual([f["kind"] for f in votos], ["vote_down"])

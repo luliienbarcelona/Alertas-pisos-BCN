@@ -211,15 +211,23 @@ def save_feedback(db, tg, user, text, admin_chat_id):
 def handle_vote(db, tg, cb):
     """Botones 👍/👎 de los avisos: callback_data = v:up:<id evento> o v:dn:<id evento>."""
     m = re.fullmatch(r"v:(up|dn):(\d{1,18})", cb.get("data") or "")
-    chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
+    msg = cb.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
     me = db.user_by_chat(chat_id) if chat_id is not None and m else None
     if me:
         # el voto guarda tambien el link del piso (sale del texto del aviso): los avisos de
         # "disponible ahora" no tienen numero de evento, y asi se sabe de que piso es cada voto
-        link = re.search(r"https?://\S+", (cb.get("message") or {}).get("text") or "")
-        db.add_feedback(me["id"], "vote_up" if m.group(1) == "up" else "vote_down",
-                        message=link.group(0) if link else None, event_id=int(m.group(2)))
-    tg.answer_callback(cb.get("id"), "¡Gracias por tu voto!" if me else "")
+        link = re.search(r"https?://\S+", msg.get("text") or "")
+        link = link.group(0) if link else None
+        up = m.group(1) == "up"
+        db.clear_vote(me["id"], int(m.group(2)), link)   # cambiar de opinion reemplaza, no suma
+        db.add_feedback(me["id"], "vote_up" if up else "vote_down", message=link, event_id=int(m.group(2)))
+        edit = getattr(tg, "edit_buttons", None)
+        if edit and msg.get("message_id") is not None:   # el boton elegido queda marcado
+            edit(chat_id, msg["message_id"], [[
+                ("✅ 👍 Útil" if up else "👍 Útil", f"v:up:{m.group(2)}"),
+                ("👎 No me sirve" if up else "✅ 👎 No me sirve", f"v:dn:{m.group(2)}")]])
+    tg.answer_callback(cb.get("id"), "¡Gracias por tu voto! Podés cambiarlo cuando quieras." if me else "")
 
 
 def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None):

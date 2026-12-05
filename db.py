@@ -117,6 +117,12 @@ class SupabaseDB:
         self._req("POST", "feedback", None, {"user_id": user_id, "kind": kind, "message": message,
                                              "event_id": event_id}, prefer="return=minimal")
 
+    def clear_vote(self, user_id, event_id, message):
+        """Borra el voto previo de esa persona sobre ese piso (para que cambiar de opinion no cuente doble)."""
+        params = {"user_id": f"eq.{user_id}", "kind": "in.(vote_up,vote_down)", "event_id": f"eq.{event_id}",
+                  "message": f"eq.{message}" if message else "is.null"}
+        self._req("DELETE", "feedback", params)
+
     def feedback_summary(self):
         rows = self._req("GET", "feedback", {"select": "kind"})
         out = {"votos_utiles": 0, "votos_no_sirve": 0, "comentarios": 0}
@@ -280,6 +286,11 @@ class MemoryDB:
     # --- feedback ---
     def add_feedback(self, user_id, kind, message=None, event_id=None):
         self.feedback.append({"user_id": user_id, "kind": kind, "message": message, "event_id": event_id})
+
+    def clear_vote(self, user_id, event_id, message):
+        self.feedback = [f for f in self.feedback if not (
+            f["user_id"] == user_id and f["kind"] in ("vote_up", "vote_down")
+            and f["event_id"] == event_id and f["message"] == message)]
 
     def feedback_summary(self):
         c = lambda k: sum(1 for f in self.feedback if f["kind"] == k)

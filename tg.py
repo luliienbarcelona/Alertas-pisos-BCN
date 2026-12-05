@@ -56,6 +56,16 @@ class Telegram:
         resp.raise_for_status()
         return resp.json().get("result", [])
 
+    def edit_buttons(self, chat_id, message_id, buttons):
+        """Cambia los botones de un mensaje ya enviado (para marcar el voto elegido)."""
+        try:
+            self.http.post(self._url("editMessageReplyMarkup"), json={
+                "chat_id": chat_id, "message_id": message_id,
+                "reply_markup": {"inline_keyboard": [
+                    [{"text": a, "callback_data": b} for a, b in row] for row in buttons]}}, timeout=15)
+        except requests.RequestException as e:
+            print(f"[tg] editMessageReplyMarkup: {e}")
+
     def answer_callback(self, callback_id, text=""):
         """Cierra el "cargando" del boton y muestra un aviso chico."""
         try:
