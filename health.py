@@ -105,9 +105,9 @@ def record(health: dict, source: str, count: int, error: bool = False, now: date
     if hours >= limit and not st["alerted_zero"]:
         st["alerted_zero"] = True
         msgs.append(
-            f"⚠️ <b>{source}</b> lleva ~{hours:.0f}h sin traer ningún anuncio en tus zonas. "
+            f"⚠️ <b>{source}</b> lleva ~{hours:.0f}h sin traer ningún anuncio de Barcelona. "
             "Puede ser mercado quieto o que el sitio cambió de formato."
         )
     if recovered_from_error and not msgs:
-        msgs.append(f"✅ <b>{source}</b> ya no da error (sigue sin anuncios en tus zonas).")
+        msgs.append(f"✅ <b>{source}</b> ya no da error (sigue sin anuncios de Barcelona).")
     return "\n".join(msgs) or None
