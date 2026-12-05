@@ -12,23 +12,24 @@ def main():
     from config import TELEGRAM_BOT_TOKEN
     db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     tg = Telegram(TELEGRAM_BOT_TOKEN)
-    events = [e for e in db.events_after(0, 500) if e.get("listing")]
-    if events:
-        e = events[-1]
-    else:
-        # la primera pasada solo "memoriza" lo que ya estaba publicado (no genera avisos),
-        # asi que puede no haber eventos todavia: se usa el ultimo anuncio guardado
-        rows = db._req("GET", "listings", {"select": "*", "hidden_reason": "is.null",
-                                           "order": "first_seen_at.desc", "limit": "1"})
-        if not rows:
-            print("[prueba] todavia no hay pisos en la base")
-            return 1
-        e = {"id": 0, "kind": "new", "prev_price": None, "listing": rows[0]}
-    text = "🧪 AVISO DE PRUEBA (asi le llega a la gente)\n\n" + format_listing_message(
-        e["listing"], e["kind"], e.get("prev_price"))
-    buttons = [[("👍 Útil", f"v:up:{e['id']}"), ("👎 No me sirve", f"v:dn:{e['id']}")]]
-    print("[prueba] envio:", tg.send(os.environ["TELEGRAM_CHAT_ID"], text, buttons=buttons,
-                                    preview_url=e["listing"].get("url")))
+    # Un aviso de prueba por cada inmobiliaria distinta (hasta 5, de las que tienen pisos activos):
+    # la foto de la vista previa depende de cada sitio, asi se ve cuales la traen.
+    rows = [l for l in db.active_listings() if l.get("url")]
+    elegidos, vistos = [], set()
+    for l in rows:
+        if l.get("source") not in vistos:
+            vistos.add(l.get("source"))
+            elegidos.append(l)
+        if len(elegidos) >= 5:
+            break
+    if not elegidos:
+        print("[prueba] todavia no hay pisos activos en la base")
+        return 1
+    for l in elegidos:
+        text = "🧪 AVISO DE PRUEBA (asi le llega a la gente)\n\n" + format_listing_message(l, "new")
+        buttons = [[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]]
+        res = tg.send(os.environ["TELEGRAM_CHAT_ID"], text, buttons=buttons, preview_url=l["url"])
+        print(f"[prueba] {l.get('source')}: {res} {l['url']}")
     return 0
 
 
