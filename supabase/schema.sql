@@ -79,6 +79,10 @@ alter table waitlist add column if not exists newsletter boolean not null defaul
 alter table users    add column if not exists linked_at timestamptz;       -- cuando conecto Telegram por primera vez
 alter table users    add column if not exists survey_sent_at timestamptz;  -- cuando se le mando la encuesta
 
+-- Cuantos pisos recibio cada persona (avisos nuevos / pisos disponibles al vincular).
+alter table users add column if not exists alerts_sent  int not null default 0;
+alter table users add column if not exists backlog_sent int not null default 0;
+
 -- Feedback de la beta: opiniones libres, votos 👍/👎 a los avisos y respuestas de la encuesta.
 create table if not exists feedback (
   id         bigint generated always as identity primary key,

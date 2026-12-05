@@ -337,3 +337,23 @@ class TestVotoVisible(unittest.TestCase):
         self.assertIn("✅", t.edits[-1][0][1][0])
         votos = [f for f in db.feedback if f["kind"].startswith("vote")]
         self.assertEqual([f["kind"] for f in votos], ["vote_down"])
+
+
+class TestContadoresYReset(unittest.TestCase):
+    def test_cuenta_pisos_recibidos_y_reset(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db, tg = MemoryDB(), T()
+        u = db.add_user(name="Ana", filters={})
+        db.bump_sent(u["id"], "alerts_sent", 3); db.bump_sent(u["id"], "backlog_sent", 5)
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/usuarios"}}, "1", "https://l/")
+        self.assertIn("avisos 3, disponibles 5", tg.sent[-1])
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/reset"}}, "1", "https://l/")
+        self.assertEqual(len(db.users), 1)                       # sin "confirmar" no borra
+        handle_update(db, tg, {"message": {"chat": {"id": 7}, "text": "/reset confirmar"}}, "1", "https://l/")
+        self.assertEqual(len(db.users), 1)                       # solo la admin
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/reset confirmar"}}, "1", "https://l/")
+        self.assertEqual(len(db.users), 0)

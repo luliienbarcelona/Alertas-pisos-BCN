@@ -15,6 +15,8 @@ Administradora (chat de ADMIN_CHAT_ID):
   /stats           numeros de la beta (lista de espera, activas, visitas)
   /pendientes      lista la lista de espera (y cada persona nueva te llega sola, con boton "Invitar")
   /invitar <id> [etiqueta]   crea la invitacion y devuelve el link para reenviar
+  /usuarios        por cuenta: Telegram, filtros, pisos recibidos (avisos y disponibles) y votos
+  /reset confirmar  deja en cero lista de espera, cuentas, feedback y visitas (para empezar la beta limpia)
   /borrar <mail>   borra cuentas y lista de espera de ese mail (para limpiar pruebas)
 """
 import html
@@ -55,13 +57,16 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
              + (f"Te muestro los {len(shown)} más nuevos. " if extra else "Acá están. ")
              + "Desde ahora te aviso de cada piso nuevo o que baje de precio.")
     tg.send(chat_id, intro)
+    sent = 0
     for l in shown:
         res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"),
                       buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]])
         if res == "blocked":
             break
+        sent += 1
         sleep(0.1)
-    return len(shown)
+    db.bump_sent(user["id"], "backlog_sent", sent)
+    return sent
 
 
 def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
@@ -120,11 +125,26 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
             reply("\n".join(f"{k}: {v}" for k, v in st.items()))
+        elif cmd == "/usuarios":
+            rows = db.users_report()
+            reply("\n".join(
+                f"#{r['id']} {r['name'] or '?'}" + (f" [{r['tag']}]" if r["tag"] else "")
+                + f": {'vinculada' if r['linked'] else 'sin Telegram'}, "
+                  f"{'con filtros' if r['filters'] else 'sin filtros'} | "
+                  f"avisos {r['alerts']}, disponibles {r['backlog']}, 👍{r['up']} 👎{r['down']}"
+                for r in rows) or "Todavía no hay cuentas.")
+        elif cmd == "/reset":
+            if arg.strip().lower() != "confirmar":
+                reply("Esto borra TODA la lista de espera, las cuentas, el feedback y las visitas "
+                      "(no toca los pisos). Si estás segura, escribí: /reset confirmar")
+                return
+            db.reset_beta()
+            reply("Listo: lista de espera, cuentas, feedback y visitas en cero.")
         elif cmd == "/borrar":
             if "@" not in arg:
                 reply("Uso: /borrar <mail>  (borra cuentas y lista de espera de ese mail)")

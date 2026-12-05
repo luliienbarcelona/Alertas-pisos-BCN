@@ -123,6 +123,28 @@ class SupabaseDB:
                   "message": f"eq.{message}" if message else "is.null"}
         self._req("DELETE", "feedback", params)
 
+    def bump_sent(self, user_id, field, n):
+        """Suma n al contador de pisos enviados (alerts_sent / backlog_sent). Nunca frena el envio."""
+        if field not in ("alerts_sent", "backlog_sent") or n <= 0:
+            return
+        try:
+            rows = self._req("GET", "users", {"select": field, "id": f"eq.{user_id}"})
+            if rows:
+                self._req("PATCH", "users", {"id": f"eq.{user_id}"}, {field: int(rows[0].get(field) or 0) + n})
+        except Exception as e:
+            print(f"[db] no pude contar los pisos enviados ({field}): {e}")
+
+    def users_report(self):
+        users = self._req("GET", "users", {"select": "id,name,email,source_tag,status,telegram_chat_id,"
+                                                      "alerts_sent,backlog_sent,filters_saved_at", "order": "id"})
+        votes = self._req("GET", "feedback", {"select": "user_id,kind"})
+        return _report(users, votes)
+
+    def reset_beta(self):
+        """Borra lista de espera, cuentas (y su feedback, en cascada) y visitas. No toca pisos ni eventos."""
+        for table in ("waitlist", "users", "visits"):
+            self._req("DELETE", table, {"id": "gt.0"})
+
     def feedback_summary(self):
         rows = self._req("GET", "feedback", {"select": "kind"})
         out = {"votos_utiles": 0, "votos_no_sirve": 0, "comentarios": 0}
@@ -194,6 +216,18 @@ class SupabaseDB:
         if waitlist_id is not None:
             self._req("PATCH", "waitlist", {"id": f"eq.{waitlist_id}"}, {"invited": True})
         return rows[0]
+
+
+def _report(users, votes):
+    up, down = {}, {}
+    for v in votes:
+        d = up if v["kind"] == "vote_up" else down if v["kind"] == "vote_down" else None
+        if d is not None:
+            d[v["user_id"]] = d.get(v["user_id"], 0) + 1
+    return [{"id": u["id"], "name": u.get("name"), "tag": u.get("source_tag"), "status": u.get("status"),
+             "linked": u.get("telegram_chat_id") is not None, "filters": bool(u.get("filters_saved_at") or u.get("filters")),
+             "alerts": int(u.get("alerts_sent") or 0), "backlog": int(u.get("backlog_sent") or 0),
+             "up": up.get(u["id"], 0), "down": down.get(u["id"], 0)} for u in users]
 
 
 ACTIVE_WINDOW = timedelta(minutes=15)   # margen entre una pasada y la otra de la misma fuente
@@ -291,6 +325,17 @@ class MemoryDB:
         self.feedback = [f for f in self.feedback if not (
             f["user_id"] == user_id and f["kind"] in ("vote_up", "vote_down")
             and f["event_id"] == event_id and f["message"] == message)]
+
+    def bump_sent(self, user_id, field, n):
+        if field in ("alerts_sent", "backlog_sent") and n > 0 and user_id in self.users:
+            self.users[user_id][field] = int(self.users[user_id].get(field) or 0) + n
+
+    def users_report(self):
+        return _report([dict(u) for u in self.users.values()],
+                       [{"user_id": f["user_id"], "kind": f["kind"]} for f in self.feedback])
+
+    def reset_beta(self):
+        self.waitlist.clear(); self.users.clear(); self.feedback.clear()
 
     def feedback_summary(self):
         c = lambda k: sum(1 for f in self.feedback if f["kind"] == k)

@@ -31,6 +31,7 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
         mine = [e for e in events if e["id"] > u["cursor_event_id"]]
         if not mine:
             continue
+        sent_here = 0
         claimed = mine[-1]["id"]
         if not db.claim(u["id"], u["cursor_event_id"], claimed):
             continue  # otro job ya se encargo de este usuario
@@ -43,6 +44,7 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
                           preview_url=e["listing"].get("url"))
             if res == "ok":
                 stats["enviados"] += 1
+                sent_here += 1
                 sleep(0.05)
             elif res == "blocked":
                 db.set_status(u["id"], "paused")
@@ -52,4 +54,5 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
                 db.release(u["id"], claimed, e["id"] - 1)
                 stats["reintentos"] += 1
                 break
+        db.bump_sent(u["id"], "alerts_sent", sent_here)
     return stats
