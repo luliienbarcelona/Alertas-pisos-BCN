@@ -12,6 +12,7 @@ from bs4 import BeautifulSoup
 
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
 from sources.zone_match import match_zone, ancestor_texts
+from sources.card_guard import is_rented_text
 
 BASE_URL = "https://selektaproperties.com/inmuebles-en-alquiler/"
 MAX_PAGES = 5
@@ -57,6 +58,9 @@ def _scrape_page(url: str):
                 break
         if text is None:
             continue
+
+        if is_rented_text(text):
+            continue  # etiqueta "Alquilado" sobre la foto
 
         zone = match_zone(text)
         if zone is None:

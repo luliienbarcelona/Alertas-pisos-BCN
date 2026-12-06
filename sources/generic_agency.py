@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
 from sources.zone_match import match_zone, ancestor_texts
-from sources.card_guard import is_same_site, card_text_ok
+from sources.card_guard import is_same_site, card_text_ok, is_rented_text
 
 PRICE_RE = re.compile(r'(?<!\d)(\d{1,3}(?:[.,]\d{3})+|\d{2,6})(?:[.,]\d{1,2})?\s?€')
 M2_RE = re.compile(r'(\d+(?:[.,]\d+)?)\s?m[²2]', re.IGNORECASE)
@@ -117,6 +117,9 @@ def _scrape_page(url: str, href_pattern, domain_prefix: str, domain: str = None,
 
         if skip_re and skip_re.search(text):
             continue
+
+        if is_rented_text(text):
+            continue  # etiqueta "Alquilado" sobre la foto
 
         zone = match_zone(text)
         if zone is None and zone_from_url:

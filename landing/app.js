@@ -103,6 +103,38 @@
       });
       det.appendChild(box); wrap.appendChild(det);
     });
+    wireZoneSearch();
+  }
+
+  function norm(t) {
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  // Buscador: filtra los barrios de todos los distritos y abre los que tienen coincidencias.
+  function wireZoneSearch() {
+    var input = $("zone-search");
+    if (!input) return;
+    input.addEventListener("input", function () {
+      var q = norm(input.value), any = false;
+      document.querySelectorAll("details.district").forEach(function (det) {
+        var hits = 0;
+        det.querySelectorAll("[data-barrio]").forEach(function (cb) {
+          var label = cb.closest("label");
+          var match = !q || norm(cb.dataset.barrio).indexOf(q) >= 0;
+          label.hidden = !match;
+          if (match) hits++;
+        });
+        var all = det.querySelector("[data-all]");
+        if (all) all.closest("label").hidden = !!q;
+        var nameMatch = q && norm(det.dataset.district).indexOf(q) >= 0;
+        if (nameMatch) det.querySelectorAll("[data-barrio]").forEach(function (cb) { cb.closest("label").hidden = false; });
+        var show = !q || hits > 0 || nameMatch;
+        det.hidden = !show;
+        det.open = !!q && show;
+        if (show) any = true;
+      });
+      $("zone-empty").hidden = any || !q;
+    });
   }
 
   function refreshZones() {

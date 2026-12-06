@@ -13,6 +13,7 @@ Filosofia UNKNOWN != REJECT: estas guardas solo descartan en base a una
 senal explicita de que NO es una ficha (link a otro dominio, o contenedor
 demasiado grande para ser una sola tarjeta), nunca por un dato faltante.
 """
+import re
 from urllib.parse import urlparse
 
 # Una tarjeta de piso real tiene decenas o pocos cientos de caracteres. Un
@@ -43,3 +44,12 @@ def is_same_site(href: str, domain: str) -> bool:
 
 def card_text_ok(text: str) -> bool:
     return len(text) <= MAX_CARD_TEXT_CHARS
+
+
+# Muchas inmobiliarias dejan publicado el piso con una etiqueta ("Alquilado", "Llogat", "Reservado")
+# encima de la foto. Si la tarjeta lo dice, ya no esta disponible y no hay que avisar de el.
+_RENTED_RE = re.compile(r"\b(alquilad[oa]s?|llogat|llogada|reservad[oa]|reservat|reservada)\b", re.IGNORECASE)
+
+
+def is_rented_text(text: str) -> bool:
+    return bool(_RENTED_RE.search(text or ""))

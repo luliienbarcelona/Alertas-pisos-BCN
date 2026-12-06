@@ -95,3 +95,11 @@ class TestCalidadVotos(unittest.TestCase):
                     beds=2, m2=70)
         self.assertIsNone(l["hidden_reason"])
         self.assertEqual(self._c(url="https://rentola.es/listings/warm-single-bedroom-in-sants-p0e7551")["hidden_reason"], "room")
+
+
+class TestAlquilado(unittest.TestCase):
+    def test_etiqueta_alquilado_en_tarjeta(self):
+        from sources.card_guard import is_rented_text
+        self.assertTrue(is_rented_text("Alquilado Piso en calle Mallorca El Clot 1.214 €"))
+        self.assertTrue(is_rented_text("Llogat Sagrada Familia 3 habitacions 1.225 €"))
+        self.assertFalse(is_rented_text("Piso en alquiler amueblado en Gràcia 1.200 €"))
