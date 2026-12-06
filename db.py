@@ -218,7 +218,22 @@ class SupabaseDB:
         resp = self.http.post(f"{self.base}/rpc/admin_stats", json={}, headers=self.headers, timeout=30)
         if resp.status_code >= 300:
             raise RuntimeError(f"Supabase admin_stats: {resp.status_code} {resp.text[:300]}")
-        return resp.json()
+        out = resp.json()
+        # Los numeros de personas se calculan aca, asi no dependen de la version de la funcion en Supabase
+        # y las cuentas de prueba nunca cuentan.
+        try:
+            users = self._req("GET", "users", {"select": "status,filters_saved_at,is_test"})
+            real = [u for u in users if not u.get("is_test")]
+            out.update({
+                "invitadas": len(real),
+                "con_filtros": sum(1 for u in real if u.get("filters_saved_at")),
+                "activas": sum(1 for u in real if u.get("status") == "active"),
+                "pausadas": sum(1 for u in real if u.get("status") == "paused"),
+                "cuentas_de_prueba": len(users) - len(real),
+            })
+        except Exception as e:
+            print(f"[db] no pude calcular stats de personas: {e}")
+        return out
 
     def create_user(self, name, email, tag, waitlist_id=None, newsletter=False):
         user = {"code": new_code(), "link_token": new_token(), "name": name, "email": email,
