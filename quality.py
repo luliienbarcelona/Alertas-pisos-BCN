@@ -133,7 +133,7 @@ _UNAVAILABLE_TITLE = re.compile(r"^(llogat|llogada|alquilad[oa]|rented|reservad[
 
 # Habitaciones sueltas dentro de un piso compartido (rentola y similares), por el slug de la URL
 # ("amazing-single-bedroom-with-balcony-in-a-5-bedroom-apartment") o por el principio del titulo.
-_ROOM_SLUG = re.compile(r"^(?:[a-z]+-){0,4}(?:single|double|twin|private)-bedroom(?:-|$)|(?:^|-)(?:room|bedroom)-in-(?:a|an|shared)-|habitacion|habitacio-")
+_ROOM_SLUG = re.compile(r"^(?:[a-z]+-){0,4}(?:single|double|twin|private)-bedroom(?:-|$)|(?:^|-)(?:room|bedroom)-in-(?:a|an|shared)-|(?:^|-)habitacion-(?:individual|doble|privada|en-)|(?:^|-)habitacio-(?:individual|doble|en-)")
 _ROOM_TITLE = re.compile(r"^(habitaci[oó]n?|room\b|chambre|se alquila habitaci|alquiler de habitaci|lloguer d.habitaci)")
 
 

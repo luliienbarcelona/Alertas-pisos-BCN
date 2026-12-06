@@ -89,3 +89,9 @@ class TestCalidadVotos(unittest.TestCase):
         self.assertEqual(z[0], "El Camp d'en Grassot i Gràcia Nova")
         self.assertEqual(find_zone("Piso en Sant Antoni, Barcelona")[0], "Sant Antoni")
         self.assertIsNotNone(find_zone("Calle Mallorca Eixample 80 m2"))
+
+    def test_piso_de_2_habitaciones_no_es_habitacion_suelta(self):
+        l = self._c(url="https://bcnliving.es/propiedad/piso-de-alquiler-de-2-habitaciones-con-balcon-junto-al-turo-park/",
+                    beds=2, m2=70)
+        self.assertIsNone(l["hidden_reason"])
+        self.assertEqual(self._c(url="https://rentola.es/listings/warm-single-bedroom-in-sants-p0e7551")["hidden_reason"], "room")
