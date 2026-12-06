@@ -124,6 +124,40 @@ def enrich_listing(listing: dict) -> dict:
     return listing
 
 
+# Paginas que no son fichas de alquiler: noticias, blog, prensa (un sitio de asociacion de vecinos
+# colo 2000 notas de prensa como si fueran pisos).
+_NOT_LISTING_PATH = re.compile(r"/(noticia|noticias|noticies|news|blog|actualitat|actualidad|article|articulo|premsa|prensa)(/|-|$)")
+
+# "Llogat" / "Alquilado" / "Reservado" al principio del titulo: el piso ya no esta disponible.
+_UNAVAILABLE_TITLE = re.compile(r"^(llogat|llogada|alquilad[oa]|rented|reservad[oa]|reservat|reservada)\b")
+
+# Habitaciones sueltas dentro de un piso compartido (rentola y similares), por el slug de la URL
+# ("amazing-single-bedroom-with-balcony-in-a-5-bedroom-apartment") o por el principio del titulo.
+_ROOM_SLUG = re.compile(r"^(?:[a-z]+-){0,4}(?:single|double|twin|private)-bedroom(?:-|$)|(?:^|-)(?:room|bedroom)-in-(?:a|an|shared)-|habitacion|habitacio-")
+_ROOM_TITLE = re.compile(r"^(habitaci[oó]n?|room\b|chambre|se alquila habitaci|alquiler de habitaci|lloguer d.habitaci)")
+
+
+def _is_not_listing(listing) -> bool:
+    return bool(_NOT_LISTING_PATH.search(urlparse(str(listing.get("url") or "")).path.lower()))
+
+
+def _is_unavailable(listing) -> bool:
+    t = re.sub(r"^[^a-zA-ZÀ-ÿ]+", "", str(listing.get("title") or "")).lower()
+    return bool(_UNAVAILABLE_TITLE.match(t))
+
+
+def _is_room(listing) -> bool:
+    slug = urlparse(str(listing.get("url") or "")).path.lower().rstrip("/").rsplit("/", 1)[-1]
+    if _ROOM_SLUG.search(slug):
+        return True
+    t = re.sub(r"^[^a-zA-ZÀ-ÿ]+", "", str(listing.get("title") or "")).lower()
+    if _ROOM_TITLE.match(t):
+        return True
+    beds, m2 = listing.get("beds"), listing.get("m2")
+    # "5 habitaciones de 39 m2" no es un piso: es una habitacion de un piso compartido
+    return bool(beds and m2 and beds >= 3 and m2 / beds < 12)
+
+
 # Sin tope de precio por usuario, los anuncios de VENTA (precios de 6 cifras)
 # que se cuelan en las webs de las inmobiliarias llegarian a todos. Un alquiler
 # de vivienda en Barcelona fuera de este rango es casi seguro un error de
@@ -146,6 +180,13 @@ def classify(listing: dict) -> dict:
         reason = "short_term"
     elif listing["is_non_housing"]:
         reason = "non_housing"
+    elif _is_not_listing(listing):
+        reason = "not_a_listing"
+    elif _is_unavailable(listing):
+        reason = "unavailable"
+    elif _is_room(listing):
+        reason = "room"
+        listing["rental_type"] = "room"
     elif price is not None and price > SANITY_MAX_PRICE:
         reason = "price_looks_like_sale"
     elif price is not None and price < SANITY_MIN_PRICE:

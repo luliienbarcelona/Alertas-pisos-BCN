@@ -1667,11 +1667,11 @@
     "module": null,
     "href_pattern": null,
     "tier": 2,
-    "active": true,
+    "active": false,
     "last_scrape": "2026-12-06T08:26:11+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
-    "notes": "Sumada automáticamente por discovery, vía sitemap (sitemap con 2070 fichas, 2/8 muestreadas OK (ej. https://www.eixsagradafamilia.com/es/noticia/ampliado-el-plazo-para-solicitar-la-ayuda-para-la-rebaja-del-alquiler-de-locales-comerciales)). Revisar a mano si conviene afinar el patrón.",
+    "notes": "Desactivada: es el sitio de una asociacion de vecinos, el sitemap trae noticias, no pisos. Sumada automáticamente por discovery, vía sitemap (sitemap con 2070 fichas, 2/8 muestreadas OK (ej. https://www.eixsagradafamilia.com/es/noticia/ampliado-el-plazo-para-solicitar-la-ayuda-para-la-rebaja-del-alquiler-de-locales-comerciales)). Revisar a mano si conviene afinar el patrón.",
     "sitemap_urls": [
       "https://www.eixsagradafamilia.com/sitemap.php"
     ],

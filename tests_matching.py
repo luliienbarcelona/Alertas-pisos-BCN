@@ -57,3 +57,35 @@ class TestFichaSitemap(unittest.TestCase):
         r = P(html, "https://x.es/barcelona/piso-gracia")
         self.assertEqual(r[1], "La Vila de Gràcia")
         self.assertEqual(r[2].group(1), "1.450")
+
+
+class TestCalidadVotos(unittest.TestCase):
+    """Casos reales que la gente voto 👎."""
+    def _c(self, **kw):
+        from quality import classify
+        l = dict(source="x", title="Piso Gràcia", zone="Gràcia", price=1000, m2=60, beds=2, url="https://x.com/pisos/1")
+        l.update(kw)
+        return classify(l)
+
+    def test_noticia_no_es_piso(self):
+        l = self._c(url="https://www.eixsagradafamilia.com/cat/noticia/ampliat-el-termini-per-sollicitar-lajut")
+        self.assertEqual(l["hidden_reason"], "not_a_listing")
+
+    def test_llogat_no_disponible(self):
+        self.assertEqual(self._c(title="Llogat Sagrada Familia 3 habitacions 74 m² Còrsega 1.225 €")["hidden_reason"], "unavailable")
+        self.assertIsNone(self._c(title="Piso en alquiler, no llogat")["hidden_reason"])
+
+    def test_habitacion_suelta(self):
+        l = self._c(url="https://rentola.es/listings/amazing-single-bedroom-with-balcony-in-a-5-bedroom-apartment-pa79dfb",
+                    beds=5, m2=39, price=650)
+        self.assertEqual(l["hidden_reason"], "room")
+        self.assertEqual(self._c(beds=4, m2=39, price=630)["hidden_reason"], "room")
+        self.assertIsNone(self._c(beds=3, m2=90)["hidden_reason"])
+        self.assertIsNone(self._c(beds=1, m2=40)["hidden_reason"])
+
+    def test_zona_ignora_nombre_de_calle(self):
+        from barrios import find_zone
+        z = find_zone("Alaska, Carrer de Sant Antoni Maria Claret, 08041 Barcelona El Camp d'en Grassot i Gràcia Nova")
+        self.assertEqual(z[0], "El Camp d'en Grassot i Gràcia Nova")
+        self.assertEqual(find_zone("Piso en Sant Antoni, Barcelona")[0], "Sant Antoni")
+        self.assertIsNotNone(find_zone("Calle Mallorca Eixample 80 m2"))

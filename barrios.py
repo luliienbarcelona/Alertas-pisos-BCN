@@ -185,10 +185,30 @@ def _build_aliases():
 _ALIASES = _build_aliases()
 
 
+_STREET_RE = re.compile(
+    r"\b(?:carrer|calle|c/|avinguda|avenida|avda\.?|passeig|paseo|plaça|plaza|travessera|ronda|rambla|gran via)\s+"
+    r"(?:de la |del |de l'|de |d')?[^,\d\n]{1,50}", re.I)
+
+
+def _without_streets(text: str) -> str:
+    """Saca los nombres de calle ("Carrer de Sant Antoni Maria Claret" no es el barrio Sant Antoni)."""
+    return _STREET_RE.sub(" ", str(text or ""))
+
+
 def find_zone(text: str):
     """Devuelve (zona, distrito, barrio) o None.
     zona = nombre del barrio, o del distrito si el texto no dice el barrio.
-    barrio es None cuando solo se pudo determinar el distrito."""
+    barrio es None cuando solo se pudo determinar el distrito.
+    Primero se busca sin los nombres de calle; si asi no aparece nada, se busca en el texto completo."""
+    cleaned = _without_streets(text)
+    if cleaned != str(text or ""):
+        found = _find_zone(cleaned)
+        if found:
+            return found
+    return _find_zone(text)
+
+
+def _find_zone(text: str):
     norm = normalize(text)
     if not norm:
         return None
