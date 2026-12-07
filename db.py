@@ -250,7 +250,7 @@ def _report(users, votes):
         d = up if v["kind"] == "vote_up" else down if v["kind"] == "vote_down" else None
         if d is not None:
             d[v["user_id"]] = d.get(v["user_id"], 0) + 1
-    return [{"id": u["id"], "name": u.get("name"), "tag": u.get("source_tag"), "status": u.get("status"),
+    return [{"id": u["id"], "name": u.get("name"), "email": u.get("email"), "tag": u.get("source_tag"), "status": u.get("status"),
              "linked": u.get("telegram_chat_id") is not None, "test": bool(u.get("is_test")), "filters": bool(u.get("filters_saved_at") or u.get("filters")),
              "alerts": int(u.get("alerts_sent") or 0), "backlog": int(u.get("backlog_sent") or 0),
              "up": up.get(u["id"], 0), "down": down.get(u["id"], 0)} for u in users]

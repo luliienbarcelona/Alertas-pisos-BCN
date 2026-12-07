@@ -134,7 +134,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         elif cmd == "/usuarios":
             rows = db.users_report()
             reply("\n".join(
-                f"#{r['id']} {r['name'] or '?'}" + (f" [{r['tag']}]" if r["tag"] else "") + (" (prueba)" if r["test"] else "")
+                f"#{r['id']} {r['name'] or '?'}" + (f" <{r['email']}>" if r.get("email") else "") + (f" [{r['tag']}]" if r["tag"] else "") + (" (prueba)" if r["test"] else "")
                 + f": {'vinculada' if r['linked'] else 'sin Telegram'}, "
                   f"{'con filtros' if r['filters'] else 'sin filtros'} | "
                   f"avisos {r['alerts']}, disponibles {r['backlog']}, 👍{r['up']} 👎{r['down']}"
