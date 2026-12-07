@@ -129,3 +129,24 @@ class TestLocalComercial(unittest.TestCase):
         self.assertEqual(hid("Available now 1.500€ Cozy local in Camp de l'Arpa"), "non_housing")
         self.assertEqual(hid("Local comercial en Gràcia"), "non_housing")
         self.assertIsNone(hid("Piso luminoso close to local shops"))
+
+
+class TestFichaDetalle(unittest.TestCase):
+    def test_selekta_y_loca(self):
+        from sources.detail_fill import parse_selekta, parse_loca, fill_from_detail
+        t = "Sant Andreu · Barcelona Construidos 60 m 2 Tipo Piso Habitaciones 2 Baños 1 Estado inmueble Entrar a vivir Precio Alquiler 1.403€ Descripción Acogedora"
+        self.assertEqual(parse_selekta(t), (60.0, 2, False))
+        t2 = "Construidos 85 m 2 Tipo Piso Habitaciones 2 Baños 2 Precio Alquiler 1.214€ Alquilado Descripción Piso de vivienda"
+        self.assertEqual(parse_selekta(t2), (85.0, 2, True))
+        self.assertEqual(parse_selekta("Superficie útil 55,60 m 2 Tipo Piso Habitaciones 2")[0], 55.6)
+        self.assertEqual(parse_loca("Add to favorites 70 m2 2 Bedrooms 2 Bathrooms Balcony"), (70.0, 2, False))
+        self.assertEqual(parse_loca("Add to favorites 26 m2 1 Bedroom 1 Bathroom")[:2], (26.0, 1))
+        # el piso alquilado se descarta y el resto se completa; sin pedidos si ya tiene los datos
+        import sources.detail_fill as d
+        d._cache.clear()
+        d._cache["u1"] = (60.0, 2, False); d._cache["u2"] = (85.0, 2, True)
+        ls = [{"url": "u1", "m2": None, "beds": None}, {"url": "u2", "m2": None, "beds": None},
+              {"url": "u3", "m2": 50.0, "beds": 1}]
+        out = fill_from_detail(ls, parse_selekta, "t")
+        self.assertEqual([(l["url"], l["m2"], l["beds"]) for l in out], [("u1", 60.0, 2), ("u3", 50.0, 1)])
+        d._cache.clear()

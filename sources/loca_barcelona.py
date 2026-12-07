@@ -14,6 +14,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
+from sources.detail_fill import fill_from_detail, parse_loca
 
 LONG_TERM_URL = "https://www.locabarcelona.com/en/property-status/long-term-rental/"
 
@@ -89,4 +90,4 @@ def scrape_all_zones():
             "is_short_term": _looks_like_short_term(text),
         })
 
-    return listings
+    return fill_from_detail(listings, parse_loca, "loca")

@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
 from sources.zone_match import match_zone, ancestor_texts
 from sources.card_guard import is_rented_text
+from sources.detail_fill import fill_from_detail, parse_selekta
 
 BASE_URL = "https://selektaproperties.com/inmuebles-en-alquiler/"
 MAX_PAGES = 5
@@ -102,4 +103,4 @@ def scrape_all_zones():
             seen_urls.add(listing["url"])
             all_listings.append(listing)
 
-    return all_listings
+    return fill_from_detail(all_listings, parse_selekta, "selekta")
