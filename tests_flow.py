@@ -516,3 +516,20 @@ class TestSugerirFiltros(unittest.TestCase):
             handle_vote(db2, t2, {"id": "1", "data": f"v:{kind}:{n}", "message": {"chat": {"id": 8}, "text": f"P\nhttps://x.com/q{n}"}})
         self.assertEqual(t2.sent, [])                   # hubo un 👍 entre los ultimos 3
         self.assertIn("/filtros", WELCOME)
+
+
+class TestAnuncio(unittest.TestCase):
+    def test_vista_previa_y_confirmar(self):
+        db = MemoryDB(); tg = FakeTG()
+        a = db.add_user(status="active", telegram_chat_id=1); b = db.add_user(status="active", telegram_chat_id=2)
+        db.add_user(status="paused", telegram_chat_id=3); db.add_user(status="active", telegram_chat_id=None)
+        U = lambda t, c=99: {"update_id": 1, "message": {"chat": {"id": c}, "text": t}}
+        handle_update(db, tg, U("/anunciar\nHola <3\nNovedad: /filtros"), "99", "")
+        self.assertIn("2 persona", tg.sent[-1][1]); self.assertIn("Hola &lt;3", tg.sent[-1][1])
+        self.assertEqual([c for c, _ in tg.sent if c != 99], [])         # la vista previa no sale a nadie
+        handle_update(db, tg, U("/anunciar confirmar", 5), "99", "")      # no admin: no hace nada
+        self.assertEqual([c for c, _ in tg.sent if c in (1, 2)], [])
+        handle_update(db, tg, U("/anunciar confirmar"), "99", "")
+        self.assertEqual(sorted(c for c, _ in tg.sent if c in (1, 2, 3)), [1, 2])   # pausada y sin Telegram, no
+        n = len(tg.sent); handle_update(db, tg, U("/anunciar confirmar"), "99", "")
+        self.assertIn("No hay ningún anuncio", tg.sent[-1][1]); self.assertEqual(len([1 for c, _ in tg.sent if c in (1, 2)]), 2)

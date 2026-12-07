@@ -115,7 +115,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     text = (msg.get("text") or "").strip()
     if chat_id is None or not text:
         return
-    cmd, _, arg = text.partition(" ")
+    cmd, _, arg = re.sub(r"^(/\S+)\s", r"\1 ", text, count=1).partition(" ")
     cmd = cmd.split("@")[0].lower()
     arg = arg.strip()
 
@@ -181,7 +181,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba", "/anunciar") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
@@ -213,6 +213,29 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                 return
             db.reset_beta()
             reply("Listo: lista de espera, cuentas, feedback y visitas en cero (las cuentas de prueba siguen).")
+        elif cmd == "/anunciar":
+            if arg.lower() == "confirmar":
+                draft = db.kv_get("anuncio_borrador")
+                if not draft:
+                    reply("No hay ningún anuncio preparado. Escribí /anunciar seguido del texto.")
+                    return
+                sent = failed = 0
+                for u in db.active_users():
+                    try:
+                        ok = tg.send(u["telegram_chat_id"], html.escape(draft)) == "ok"
+                    except Exception:
+                        ok = False
+                    sent += ok
+                    failed += (not ok)
+                db.kv_set("anuncio_borrador", "")
+                reply(f"Anuncio enviado a {sent} persona(s)" + (f"; {failed} no lo recibieron (bloquearon el bot o hubo un error)." if failed else "."))
+            elif not arg:
+                reply("Uso: /anunciar <texto>  (te muestro una vista previa) y después /anunciar confirmar para mandarlo a todas las cuentas activas con Telegram.")
+            else:
+                db.kv_set("anuncio_borrador", arg)
+                n = len(db.active_users())
+                reply(f"Vista previa (se mandaría a {n} persona(s)):\n\n{html.escape(arg)}\n\n"
+                      "Si está bien, escribí /anunciar confirmar. Para cambiarlo, volvé a escribir /anunciar con el texto nuevo.")
         elif cmd == "/borrar":
             if "@" not in arg:
                 reply("Uso: /borrar <mail>  (borra cuentas y lista de espera de ese mail)")
