@@ -12,7 +12,8 @@ class T(unittest.TestCase):
         self.assertTrue(matches({"max_price": 1000}, dict(L, price=None)))  # unknown pasa
     def test_m2_beds_unknown_pass(self):
         self.assertFalse(matches({"min_m2": 70}, L))
-        self.assertTrue(matches({"min_m2": 70}, dict(L, m2=None)))
+        self.assertFalse(matches({"min_m2": 70}, dict(L, m2=None)))  # pidio minimo: sin dato no se manda
+        self.assertTrue(matches({}, dict(L, m2=None)))
         self.assertFalse(matches({"min_beds": 3}, L))
         self.assertTrue(matches({"min_beds": 3}, dict(L, beds=None)))
     def test_barrio_and_district(self):
@@ -116,3 +117,15 @@ class TestFueraDeBarcelona(unittest.TestCase):
         from sources.sitemap_agency import _LANG_PREFIX_RE
         self.assertTrue(_LANG_PREFIX_RE.match("https://www.premiumhouses.es/ru/sant-vicenc/x"))
         self.assertFalse(_LANG_PREFIX_RE.match("https://www.premiumhouses.es/barcelona-ciudad/x"))
+
+
+class TestLocalComercial(unittest.TestCase):
+    def test_local_en_titulo(self):
+        from quality import classify, enrich_listing
+        def hid(t):
+            l = {"url": "https://x.com/a", "title": t, "price": 1500, "m2": 60, "beds": 2, "snippet": ""}
+            enrich_listing(l)
+            return classify(l)["hidden_reason"]
+        self.assertEqual(hid("Available now 1.500€ Cozy local in Camp de l'Arpa"), "non_housing")
+        self.assertEqual(hid("Local comercial en Gràcia"), "non_housing")
+        self.assertIsNone(hid("Piso luminoso close to local shops"))

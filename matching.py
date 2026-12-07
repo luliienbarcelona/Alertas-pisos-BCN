@@ -76,8 +76,8 @@ def matches(filters, listing: dict, kind: str = "new") -> bool:
         if f["min_price"] is not None and price < f["min_price"]:
             return False
     m2 = listing.get("m2")
-    if m2 is not None and f["min_m2"] is not None and m2 < f["min_m2"]:
-        return False
+    if f["min_m2"] is not None and (m2 is None or m2 < f["min_m2"]):
+        return False  # si pidio un minimo de m2, sin dato no se manda
     beds = listing.get("beds")
     if beds is not None and f["min_beds"] is not None and beds < f["min_beds"]:
         return False
