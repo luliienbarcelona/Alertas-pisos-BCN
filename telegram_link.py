@@ -87,7 +87,16 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     arg = arg.strip()
 
     def reply(t):
-        tg.send(chat_id, t, preview=False)
+        # Telegram rechaza mensajes de mas de 4096 caracteres: se manda en partes, cortando por lineas.
+        parts, cur = [], ""
+        for line in str(t).split("\n"):
+            if cur and len(cur) + len(line) + 1 > 3500:
+                parts.append(cur)
+                cur = ""
+            cur = f"{cur}\n{line}" if cur else line
+        parts.append(cur)
+        for part in parts:
+            tg.send(chat_id, part, preview=False)
 
     if cmd == "/start":
         if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", arg or ""):

@@ -376,3 +376,19 @@ class TestCuentaDePrueba(unittest.TestCase):
         adm("/reset confirmar")
         self.assertEqual(list(db.users), [mine["id"]])
         adm("/prueba l@x.com no"); self.assertEqual(db.stats()["invitadas"], 1)
+
+
+class TestMensajesLargos(unittest.TestCase):
+    def test_usuarios_se_parte_en_varios_mensajes(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db, tg = MemoryDB(), T()
+        for i in range(60):
+            db.add_user(name=f"Persona numero {i} con nombre largo", email=f"persona.numero.{i}.largo@ejemplo.com", filters={})
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/usuarios"}}, "1", "https://l/")
+        self.assertGreater(len(tg.sent), 1)
+        self.assertTrue(all(len(m) <= 4096 for m in tg.sent))
+        self.assertIn("Persona numero 59", "\n".join(tg.sent))
