@@ -392,3 +392,19 @@ class TestMensajesLargos(unittest.TestCase):
         self.assertGreater(len(tg.sent), 1)
         self.assertTrue(all(len(m) <= 4096 for m in tg.sent))
         self.assertIn("Persona numero 59", "\n".join(tg.sent))
+
+
+class TestUsuariosHtml(unittest.TestCase):
+    def test_mail_y_nombre_no_rompen_el_html_de_telegram(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db, tg = MemoryDB(), T()
+        db.add_user(name="Ana <b> & Co", email="ana@x.com", filters={})
+        handle_update(db, tg, {"message": {"chat": {"id": 1}, "text": "/usuarios"}}, "1", "https://l/")
+        out = "\n".join(tg.sent)
+        self.assertNotIn("<ana@x.com>", out)
+        self.assertIn("ana@x.com", out)
+        self.assertIn("&lt;b&gt;", out)

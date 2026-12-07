@@ -139,11 +139,13 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
-            reply("\n".join(f"{k}: {v}" for k, v in st.items()))
+            reply("\n".join(f"{k}: {html.escape(str(v))}" for k, v in st.items()))
         elif cmd == "/usuarios":
             rows = db.users_report()
+            esc = lambda v: html.escape(str(v or ""))
             reply("\n".join(
-                f"#{r['id']} {r['name'] or '?'}" + (f" <{r['email']}>" if r.get("email") else "") + (f" [{r['tag']}]" if r["tag"] else "") + (" (prueba)" if r["test"] else "")
+                f"#{r['id']} {esc(r['name']) or '?'}" + (f" · {esc(r['email'])}" if r.get("email") else "")
+                + (f" [{esc(r['tag'])}]" if r["tag"] else "") + (" (prueba)" if r["test"] else "")
                 + f": {'vinculada' if r['linked'] else 'sin Telegram'}, "
                   f"{'con filtros' if r['filters'] else 'sin filtros'} | "
                   f"avisos {r['alerts']}, disponibles {r['backlog']}, 👍{r['up']} 👎{r['down']}"
@@ -173,7 +175,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             reply(f"Listo: borré {n_users} cuenta(s) y {n_wait} fila(s) de la lista de espera de {arg.strip()}.")
         elif cmd == "/pendientes":
             rows = db.waitlist_pending()
-            reply("\n".join(f"#{w['id']} {w['name']} ({w['email']}): {(w.get('looking_for') or '')[:80]}"
+            reply("\n".join(f"#{w['id']} {html.escape(str(w['name']))} ({html.escape(str(w['email']))}): {html.escape((w.get('looking_for') or '')[:80])}"
                             for w in rows) or "No hay nadie en la lista de espera.")
         else:
             wid, _, tag = arg.partition(" ")
