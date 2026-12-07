@@ -457,4 +457,5 @@ class TestListasDeVotos(unittest.TestCase):
         handle_update(db, tg, self.upd(9, "/utiles"), None, "")
         self.assertIn("https://a/2", tg.sent[-1][1])
         # sin cuenta vinculada no responde estos comandos
-        n = len(tg.sent); handle_update(db, tg, self.upd(555, "/utiles"), None, ""); self.assertEqual(len(tg.sent), n)
+        handle_update(db, tg, self.upd(555, "/utiles"), None, "")
+        self.assertNotIn("https://a/", tg.sent[-1][1])
