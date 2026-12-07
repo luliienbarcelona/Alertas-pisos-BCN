@@ -492,3 +492,27 @@ class TestResumenDiario(unittest.TestCase):
         self.assertIn("1 nuevos en 24 h (Selekta 1)", text)  # el piso oculto no cuenta
         self.assertIn("4 en 24 h", text)
         self.assertNotIn("—", text)
+
+
+class TestSugerirFiltros(unittest.TestCase):
+    def test_tres_negativos_seguidos_sugiere_filtros_una_vez(self):
+        from db import MemoryDB
+        from telegram_link import handle_vote, WELCOME
+        class T:
+            def __init__(s): s.sent = []
+            def answer_callback(s, *a, **k): pass
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db = MemoryDB(); u = db.add_user(filters={}); db.link_user(u["id"], 9, 0); t = T()
+        def vota(kind, n):
+            handle_vote(db, t, {"id": "1", "data": f"v:{kind}:{n}", "message": {"chat": {"id": 9}, "text": f"Piso\nhttps://x.com/p{n}"}})
+        vota("dn", 1); vota("dn", 2)
+        self.assertEqual(t.sent, [])
+        vota("dn", 3)
+        self.assertEqual(len(t.sent), 1); self.assertIn("/filtros", t.sent[0])
+        vota("dn", 4); vota("dn", 5)
+        self.assertEqual(len(t.sent), 1)                # no insiste
+        db2 = MemoryDB(); u2 = db2.add_user(filters={}); db2.link_user(u2["id"], 8, 0); t2 = T()
+        for kind, n in (("dn", 1), ("up", 2), ("dn", 3), ("dn", 4)):
+            handle_vote(db2, t2, {"id": "1", "data": f"v:{kind}:{n}", "message": {"chat": {"id": 8}, "text": f"P\nhttps://x.com/q{n}"}})
+        self.assertEqual(t2.sent, [])                   # hubo un 👍 entre los ultimos 3
+        self.assertIn("/filtros", WELCOME)

@@ -38,7 +38,7 @@ HELP = (
 WELCOME = (
     "Listo, quedaste vinculada/o. 🎉\n\nDesde ahora te aviso por acá apenas aparezca un piso "
     "nuevo que encaje con tus filtros (y si baja de precio). Cada aviso trae el link directo "
-    "a la web de la inmobiliaria.\n\n" + HELP
+    "a la web de la inmobiliaria.\n\nSi querés cambiar zonas, precio o m², escribí /filtros.\n\n" + HELP
 )
 
 
@@ -315,6 +315,18 @@ def save_feedback(db, tg, user, text, admin_chat_id):
                                f"{html.escape(text)}")
 
 
+def nudge_filters(db, tg, user, chat_id):
+    """Si sus ultimos 3 votos son 👎, sugiere ajustar los filtros (una sola vez por persona)."""
+    key = f"nudge_filtros_{user['id']}"
+    if db.kv_get(key):
+        return
+    recent = [k for _, k in db.votes_of(user["id"])[:3]]
+    if len(recent) == 3 and all(k == "vote_down" for k in recent):
+        db.kv_set(key, "1")
+        tg.send(chat_id, "Veo que varios pisos no te sirven. 🤔 Si querés, ajustá tus filtros (zonas, precio, "
+                         "m², habitaciones) escribiendo /filtros. Así te mando solo lo que te sirve.")
+
+
 def handle_vote(db, tg, cb):
     """Botones 👍/👎 de los avisos: callback_data = v:up:<id evento> o v:dn:<id evento>."""
     m = re.fullmatch(r"v:(up|dn):(\d{1,18})", cb.get("data") or "")
@@ -334,6 +346,8 @@ def handle_vote(db, tg, cb):
             edit(chat_id, msg["message_id"], [[
                 ("✅ 👍 Útil" if up else "👍 Útil", f"v:up:{m.group(2)}"),
                 ("👎 No me sirve" if up else "✅ 👎 No me sirve", f"v:dn:{m.group(2)}")]])
+    if me and not up:
+        nudge_filters(db, tg, me, chat_id)
     tg.answer_callback(cb.get("id"), "¡Gracias por tu voto! Podés cambiarlo cuando quieras." if me else "")
 
 
