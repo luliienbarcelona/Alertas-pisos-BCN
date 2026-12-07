@@ -103,3 +103,16 @@ class TestAlquilado(unittest.TestCase):
         self.assertTrue(is_rented_text("Alquilado Piso en calle Mallorca El Clot 1.214 €"))
         self.assertTrue(is_rented_text("Llogat Sagrada Familia 3 habitacions 1.225 €"))
         self.assertFalse(is_rented_text("Piso en alquiler amueblado en Gràcia 1.200 €"))
+
+
+class TestFueraDeBarcelona(unittest.TestCase):
+    def test_otras_localidades_en_la_url(self):
+        from quality import classify
+        base = dict(source="x", title="Casa adosada", zone="El Besòs i el Maresme", price=3280, m2=264, beds=5)
+        self.assertEqual(classify(dict(base, url="https://www.premiumhouses.es/sant-vicenc-de-montalt/adosado-en-alquiler"))["hidden_reason"], "outside_barcelona")
+        self.assertIsNone(classify(dict(base, url="https://www.premiumhouses.es/barcelona-ciudad/fort-pienc/piso-en-alquiler"))["hidden_reason"])
+
+    def test_filtro_url_premiumhouses(self):
+        from sources.sitemap_agency import _LANG_PREFIX_RE
+        self.assertTrue(_LANG_PREFIX_RE.match("https://www.premiumhouses.es/ru/sant-vicenc/x"))
+        self.assertFalse(_LANG_PREFIX_RE.match("https://www.premiumhouses.es/barcelona-ciudad/x"))

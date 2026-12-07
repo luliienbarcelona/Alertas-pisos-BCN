@@ -137,6 +137,22 @@ _ROOM_SLUG = re.compile(r"^(?:[a-z]+-){0,4}(?:single|double|twin|private)-bedroo
 _ROOM_TITLE = re.compile(r"^(habitaci[oó]n?|room\b|chambre|se alquila habitaci|alquiler de habitaci|lloguer d.habitaci)")
 
 
+# Municipios que no son Barcelona ciudad, como tramo de la URL (premiumhouses.es/sant-vicenc-de-montalt/...).
+_OTHER_TOWN_SEGMENTS = {
+    "sant-vicenc-de-montalt", "gava", "castelldefels", "viladecans", "badalona", "hospitalet", "l-hospitalet",
+    "l-hospitalet-de-llobregat", "cornella", "esplugues", "sant-cugat", "sitges", "sant-joan-despi",
+    "santa-coloma-de-gramenet", "montgat", "el-masnou", "masnou", "premia-de-mar", "premia-de-dalt", "mataro",
+    "sabadell", "terrassa", "molins-de-rei", "sant-adria-de-besos", "el-prat-de-llobregat", "sant-feliu-de-llobregat",
+    "cabrils", "vilassar-de-mar", "vilassar-de-dalt", "teia", "alella", "tiana", "sant-just-desvern", "begues",
+    "cabrera-de-mar", "argentona", "canet-de-mar", "sant-pol-de-mar", "arenys-de-mar", "calella", "lloret-de-mar",
+}
+
+
+def _is_other_town(listing) -> bool:
+    segs = [x for x in urlparse(str(listing.get("url") or "")).path.lower().split("/") if x]
+    return any(x in _OTHER_TOWN_SEGMENTS for x in segs)
+
+
 def _is_not_listing(listing) -> bool:
     return bool(_NOT_LISTING_PATH.search(urlparse(str(listing.get("url") or "")).path.lower()))
 
@@ -182,6 +198,8 @@ def classify(listing: dict) -> dict:
         reason = "non_housing"
     elif _is_not_listing(listing):
         reason = "not_a_listing"
+    elif _is_other_town(listing):
+        reason = "outside_barcelona"
     elif _is_unavailable(listing):
         reason = "unavailable"
     elif _is_room(listing):

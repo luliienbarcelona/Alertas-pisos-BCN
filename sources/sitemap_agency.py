@@ -80,6 +80,9 @@ def _fetch_sitemap_locs(url: str):
     return re.findall(r"<loc>\s*(.*?)\s*</loc>", text, re.IGNORECASE)
 
 
+_LANG_PREFIX_RE = re.compile(r"https?://[^/]+/(?:ru|fr|ca|en|de|it|zh|pt|nl|sv|pl|cs|ar|es)/", re.I)
+
+
 def _collect_property_urls(entry: dict):
     """Recorre el/los sitemap hasta juntar todas las URLs de ficha que
     matcheen url_filter_pattern (si hay). Entra un nivel si lo que
@@ -109,9 +112,15 @@ def _collect_property_urls(entry: dict):
             to_visit.extend(locs)
             continue
 
+        must = (entry.get("url_must_contain") or "").lower()
+        skip_langs = bool(entry.get("skip_lang_variants"))
         for loc in locs:
             if pattern and not pattern.search(loc):
                 continue
+            if must and must not in loc.lower():
+                continue  # p. ej. premiumhouses vende toda la costa: solo interesan las de Barcelona
+            if skip_langs and _LANG_PREFIX_RE.match(loc):
+                continue  # misma ficha traducida (/ru/, /fr/, /ca/...): se queda solo la version sin prefijo
             property_urls.append(loc)
 
     return property_urls
@@ -126,6 +135,7 @@ OTHER_TOWNS = (
     "mataro", "mataró", "sabadell", "terrassa", "rubi", "rubí", "molins-de-rei", "sant-adria",
     "sant adrià", "el-prat", "prat-de-llobregat", "sant-feliu", "sant feliu", "pallejà", "cabrils",
     "vilassar", "teia", "alella", "tiana", "sant-just", "sant just", "begues", "begues",
+    "sant-vicenc", "sant vicenc", "sant vicenç", "montalt",
 )
 
 

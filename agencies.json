@@ -2321,6 +2321,8 @@
       "http://www.premiumhouses.es/sitemap.xml"
     ],
     "url_filter_pattern": "alquil|lloguer|rent",
-    "max_new_per_run": 40
+    "max_new_per_run": 40,
+    "url_must_contain": "barcelona",
+    "skip_lang_variants": true
   }
 ]
