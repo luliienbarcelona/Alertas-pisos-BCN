@@ -30,6 +30,8 @@ from notify import format_listing_message
 
 HELP = (
     "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
+    "/utiles: ver los pisos que marcaste 👍\n/descartados: ver los que marcaste 👎\n"
+    "/sinvotar: pisos publicados ahora que encajan con tus filtros y todavía no votaste\n"
     "/feedback: contarme qué mejorarías (o escribime cualquier mensaje)\n"
     "/borrarme: borrar mi cuenta y mis datos\n/ayuda: este mensaje"
 )
@@ -41,6 +43,37 @@ WELCOME = (
 
 
 BACKLOG_LIMIT = 20
+
+
+def _line(l):
+    """Una linea de lista para un piso (todo el texto dinamico va escapado: el bot manda HTML)."""
+    place = l.get("barrio") or l.get("district") or ""
+    bits = [f"{int(l['price']):,}".replace(",", ".") + " €" if l.get("price") else "", place,
+            f"{l['m2']:g} m²" if l.get("m2") else "", f"{l['beds']} hab" if l.get("beds") else ""]
+    return "• " + html.escape(" · ".join(b for b in bits if b)) + "\n" + html.escape(l.get("url") or "")
+
+
+def list_votes(db, user, up):
+    """/utiles y /descartados: los pisos que esta persona voto, con su link."""
+    kind = "vote_up" if up else "vote_down"
+    urls = [u for u, k in db.votes_of(user["id"]) if k == kind]
+    if not urls:
+        return ("Todavía no marcaste ningún piso con 👍." if up else "Todavía no marcaste ningún piso con 👎.")
+    by_url = {l.get("url"): l for l in db.active_listings()}
+    lines = [_line(by_url[u]) if u in by_url else "• (ya no figura publicado)\n" + html.escape(u) for u in urls]
+    return (f"Pisos que marcaste {'👍' if up else '👎'} ({len(urls)}):\n\n" + "\n\n".join(lines))
+
+
+def list_unvoted(db, user):
+    """/sinvotar: pisos publicados ahora que encajan con sus filtros y no tienen voto suyo."""
+    voted = {u for u, _ in db.votes_of(user["id"])}
+    mine = [l for l in db.active_listings() if matches(user.get("filters"), l, "new") and l.get("url") not in voted]
+    if not mine:
+        return "No tenés pisos pendientes de votar: ya marcaste todos los que están publicados y encajan con tus filtros. 🙌"
+    shown = mine[:BACKLOG_LIMIT]
+    head = f"Pisos publicados que encajan con tus filtros y todavía no votaste ({len(mine)}"
+    head += f", te muestro los {len(shown)} más nuevos):\n\n" if len(mine) > len(shown) else "):\n\n"
+    return head + "\n\n".join(_line(l) for l in shown)
 
 
 def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
@@ -120,6 +153,12 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     me = db.user_by_chat(chat_id)
     if cmd == "/ayuda":
         reply(HELP)
+    elif cmd == "/utiles" and me:
+        reply(list_votes(db, me, True))
+    elif cmd == "/descartados" and me:
+        reply(list_votes(db, me, False))
+    elif cmd == "/sinvotar" and me:
+        reply(list_unvoted(db, me))
     elif cmd == "/pausar" and me:
         db.set_status(me["id"], "paused")
         reply("Pausado. Con /reanudar volvés a recibir avisos.")

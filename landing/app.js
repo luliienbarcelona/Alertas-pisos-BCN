@@ -139,8 +139,9 @@
 
   function refreshZones() {
     document.querySelectorAll("[data-barrio]").forEach(function (cb) {
-      cb.checked = !!selected.barrios[cb.dataset.barrio];
-      cb.disabled = !!selected.districts[cb.closest("details").dataset.district];
+      var all = !!selected.districts[cb.closest("details").dataset.district];
+      cb.checked = all || !!selected.barrios[cb.dataset.barrio];   // con el distrito entero, sus barrios van tildados
+      cb.disabled = all;
     });
     document.querySelectorAll("[data-all]").forEach(function (cb) { cb.checked = !!selected.districts[cb.dataset.all]; });
     document.querySelectorAll("details.district").forEach(function (det) {
@@ -228,7 +229,12 @@
       $("setup-error").hidden = true;
       var btn = $("setup-submit"); btn.disabled = true;
       rpc("save_filters", { p_code: code, p_filters: readFilters(), p_consent: $("f-consent").checked || !!profile.consent_given })
-        .then(function (p) { profile = p; track("filters_saved"); showTelegram(); })
+        .then(function (p) {
+          var wasLinked = !!profile.telegram_linked;
+          profile = p; track("filters_saved");
+          btn.disabled = false;
+          if (wasLinked || p.telegram_linked) { showDone(); $("edit-saved").hidden = false; } else showTelegram();
+        })
         .catch(function (e) { showErr("setup-error", errText(e)); btn.disabled = false; });
     });
   }
@@ -259,7 +265,11 @@
   }
   function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
-  function showDone() { renderSummary("summary-done", profile.filters || {}); show("done"); }
+  function showDone() {
+    renderSummary("summary-done", profile.filters || {}); show("done");
+    $("edit-saved").hidden = true;
+    $("edit-filters-done").onclick = function () { fillForm(profile.filters); show("setup"); window.scrollTo(0, 0); };
+  }
 
   // ---------- Arranque ----------
   function start() {

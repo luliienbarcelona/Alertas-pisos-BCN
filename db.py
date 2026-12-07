@@ -117,6 +117,16 @@ class SupabaseDB:
         self._req("POST", "feedback", None, {"user_id": user_id, "kind": kind, "message": message,
                                              "event_id": event_id}, prefer="return=minimal")
 
+    def votes_of(self, user_id):
+        """Votos de una persona: lista de (kind, url del piso), el ultimo voto por piso."""
+        rows = self._req("GET", "feedback", {"select": "kind,message,id", "user_id": f"eq.{user_id}",
+                                             "kind": "in.(vote_up,vote_down)", "order": "id.asc"})
+        last = {}
+        for r in rows:
+            if r.get("message"):
+                last[r["message"]] = r["kind"]
+        return list(last.items())[::-1]   # [(url, kind)] los mas recientes primero
+
     def clear_vote(self, user_id, event_id, message):
         """Borra el voto previo de esa persona sobre ese piso (para que cambiar de opinion no cuente doble)."""
         params = {"user_id": f"eq.{user_id}", "kind": "in.(vote_up,vote_down)", "event_id": f"eq.{event_id}",
@@ -346,6 +356,13 @@ class MemoryDB:
     # --- feedback ---
     def add_feedback(self, user_id, kind, message=None, event_id=None):
         self.feedback.append({"user_id": user_id, "kind": kind, "message": message, "event_id": event_id})
+
+    def votes_of(self, user_id):
+        last = {}
+        for f in self.feedback:
+            if f["user_id"] == user_id and f["kind"] in ("vote_up", "vote_down") and f.get("message"):
+                last[f["message"]] = f["kind"]
+        return list(last.items())[::-1]
 
     def clear_vote(self, user_id, event_id, message):
         self.feedback = [f for f in self.feedback if not (

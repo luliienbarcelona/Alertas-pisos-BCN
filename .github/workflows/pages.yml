@@ -42,7 +42,7 @@ jobs:
             "SUPABASE_URL": os.environ["SUPABASE_URL"],
             "SUPABASE_ANON_KEY": os.environ["SUPABASE_ANON_KEY"],
             "BOT_USERNAME": os.environ["BOT_USERNAME"].lstrip("@"),
-            "ALLOW_EDIT_FILTERS": os.environ.get("ALLOW_EDIT_FILTERS", "").lower() == "true",
+            "ALLOW_EDIT_FILTERS": os.environ.get("ALLOW_EDIT_FILTERS", "").lower() != "false",
             "CONTACT": os.environ.get("CONTACT", ""),
           }
           open("landing/config.js", "w", encoding="utf-8").write("window.APP_CONFIG = " + json.dumps(cfg, ensure_ascii=False) + ";\n")

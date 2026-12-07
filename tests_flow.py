@@ -428,3 +428,33 @@ class TestConfirmacionListaDeEspera(unittest.TestCase):
         db.waitlist[4] = {"id": 4, "name": "Zoe", "email": "zoe@x.com", "invited": False}
         self.assertEqual(confirm_new_signups(db, envio), 1)
         self.assertEqual(confirm_new_signups(db, None), 0)  # sin SMTP no hace nada
+
+
+class TestListasDeVotos(unittest.TestCase):
+    def upd(self, chat, text):
+        return {"update_id": 1, "message": {"chat": {"id": chat}, "text": text}}
+
+    def test_utiles_descartados_sinvotar(self):
+        db = MemoryDB(); tg = FakeTG()
+        u = db.add_user(status="active", telegram_chat_id=9, filters={"max_price": 2000})
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        db.listings = [L(url="https://a/1", last_seen_at=now), L(url="https://a/2", price=1700, last_seen_at=now),
+                       L(url="https://a/3", price=1800, title="<x>", last_seen_at=now)]
+        db.add_feedback(u["id"], "vote_up", message="https://a/1", event_id=1)
+        db.add_feedback(u["id"], "vote_down", message="https://a/2", event_id=2)
+        db.add_feedback(u["id"], "vote_down", message="https://a/9", event_id=3)   # ya no publicado
+        handle_update(db, tg, self.upd(9, "/utiles"), None, "")
+        self.assertIn("https://a/1", tg.sent[-1][1]); self.assertNotIn("https://a/2", tg.sent[-1][1])
+        handle_update(db, tg, self.upd(9, "/descartados"), None, "")
+        t = tg.sent[-1][1]
+        self.assertIn("https://a/2", t); self.assertIn("https://a/9", t); self.assertIn("ya no figura", t)
+        handle_update(db, tg, self.upd(9, "/sinvotar"), None, "")
+        t = tg.sent[-1][1]
+        self.assertIn("https://a/3", t); self.assertNotIn("https://a/1", t); self.assertNotIn("https://a/2", t)
+        # cambiar de voto: el ultimo manda
+        db.add_feedback(u["id"], "vote_up", message="https://a/2", event_id=2)
+        handle_update(db, tg, self.upd(9, "/utiles"), None, "")
+        self.assertIn("https://a/2", tg.sent[-1][1])
+        # sin cuenta vinculada no responde estos comandos
+        n = len(tg.sent); handle_update(db, tg, self.upd(555, "/utiles"), None, ""); self.assertEqual(len(tg.sent), n)
