@@ -12,7 +12,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:44:51.755942+00:00",
+    "last_nonzero": "2026-12-07T08:58:13.604256+00:00",
     "zero_since": null
   },
   "Finques March": {
@@ -28,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:45:08.514363+00:00",
+    "last_nonzero": "2026-12-07T08:58:26.232363+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -44,7 +44,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:44:37.485937+00:00",
+    "last_nonzero": "2026-12-07T08:58:00.621013+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -60,7 +60,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:44:57.989280+00:00",
+    "last_nonzero": "2026-12-07T08:58:20.186727+00:00",
     "zero_since": null
   },
   "ShBarcelona": {
@@ -68,7 +68,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:45:00.633321+00:00",
+    "last_nonzero": "2026-12-07T08:58:22.866492+00:00",
     "zero_since": null
   },
   "aProperties": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-07T08:44:48.833795+00:00",
+    "last_nonzero": "2026-12-07T08:58:10.493192+00:00",
     "zero_since": null
   }
 }
