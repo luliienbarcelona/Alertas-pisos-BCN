@@ -467,3 +467,28 @@ class TestComandoFiltros(unittest.TestCase):
         db.add_user(status="active", telegram_chat_id=9, code="abcd2345")
         handle_update(db, tg, {"update_id": 1, "message": {"chat": {"id": 9}, "text": "/filtros"}}, None, "https://l.example/")
         self.assertIn("https://l.example/?c=abcd2345", tg.sent[-1][1])
+
+
+class TestResumenDiario(unittest.TestCase):
+    def test_build(self):
+        from datetime import datetime, timezone, timedelta
+        import daily_summary as d
+        now = datetime(2026, 12, 8, 7, 30, tzinfo=timezone.utc); iso = lambda h: (now - timedelta(hours=h)).isoformat()
+        data = {"now": now,
+                "users": [{"id": 1, "name": "Ana", "status": "active", "is_test": False, "telegram_chat_id": 5, "linked_at": iso(3), "created_at": iso(100), "alerts_sent": 4, "backlog_sent": 5},
+                          {"id": 2, "name": "Luli", "status": "active", "is_test": True, "telegram_chat_id": 6, "linked_at": iso(300), "created_at": iso(300), "alerts_sent": 9, "backlog_sent": 9}],
+                "waitlist": [{"id": 1, "source_tag": "ig", "created_at": iso(2), "invited": False}],
+                "feedback": [{"id": 1, "user_id": 1, "kind": "vote_down", "message": "u", "created_at": iso(1)},
+                             {"id": 2, "user_id": 1, "kind": "text", "message": "Muy <b>bueno</b>", "created_at": iso(1)},
+                             {"id": 3, "user_id": 2, "kind": "vote_up", "message": "u", "created_at": iso(1)}],
+                "events": [{"id": 1, "kind": "price_drop", "listing_key": "a", "silent": False}],
+                "new_listings": [{"key": "a", "source": "Selekta", "hidden_reason": None}, {"key": "b", "source": "Loca", "hidden_reason": "room"}],
+                "visits": [{"event": "landing_view", "source_tag": "ig"}], "active": [{"source": "Selekta"}],
+                "heartbeat": iso(0.1), "prev_sent": 5}
+        text, total = d.build(data)
+        self.assertEqual(total, 9)                      # la cuenta de prueba no suma
+        self.assertIn("👍 0  👎 1", text)               # el voto de la cuenta de prueba no cuenta
+        self.assertIn("&lt;b&gt;", text)                # texto de terceros escapado
+        self.assertIn("1 nuevos en 24 h (Selekta 1)", text)  # el piso oculto no cuenta
+        self.assertIn("4 en 24 h", text)
+        self.assertNotIn("—", text)
