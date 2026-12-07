@@ -30,7 +30,7 @@ from notify import format_listing_message
 
 HELP = (
     "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
-    "/utiles: ver los pisos que marcaste 👍\n/descartados: ver los que marcaste 👎\n"
+    "/filtros: editar tus filtros (te mando tu link personal)\n/utiles: ver los pisos que marcaste 👍\n/descartados: ver los que marcaste 👎\n"
     "/sinvotar: pisos publicados ahora que encajan con tus filtros y todavía no votaste\n"
     "/feedback: contarme qué mejorarías (o escribime cualquier mensaje)\n"
     "/borrarme: borrar mi cuenta y mis datos\n/ayuda: este mensaje"
@@ -153,6 +153,13 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     me = db.user_by_chat(chat_id)
     if cmd == "/ayuda":
         reply(HELP)
+    elif cmd == "/filtros" and me:
+        if landing_url and me.get("code"):
+            reply(f"Para cambiar tus filtros (zonas, precio, m², habitaciones), entrá a tu link personal y "
+                  f"tocá «Editar mis filtros»:\n{html.escape(landing_url)}?c={html.escape(me['code'])}\n\n"
+                  "Es personal, no lo compartas. Los avisos nuevos van a usar los filtros que guardes.")
+        else:
+            reply("No pude armar tu link ahora. Escribime y lo resolvemos.")
     elif cmd == "/utiles" and me:
         reply(list_votes(db, me, True))
     elif cmd == "/descartados" and me:

@@ -459,3 +459,11 @@ class TestListasDeVotos(unittest.TestCase):
         # sin cuenta vinculada no responde estos comandos
         handle_update(db, tg, self.upd(555, "/utiles"), None, "")
         self.assertNotIn("https://a/", tg.sent[-1][1])
+
+
+class TestComandoFiltros(unittest.TestCase):
+    def test_filtros_manda_link_personal(self):
+        db = MemoryDB(); tg = FakeTG()
+        db.add_user(status="active", telegram_chat_id=9, code="abcd2345")
+        handle_update(db, tg, {"update_id": 1, "message": {"chat": {"id": 9}, "text": "/filtros"}}, None, "https://l.example/")
+        self.assertIn("https://l.example/?c=abcd2345", tg.sent[-1][1])
