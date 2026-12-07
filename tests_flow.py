@@ -408,3 +408,23 @@ class TestUsuariosHtml(unittest.TestCase):
         self.assertNotIn("<ana@x.com>", out)
         self.assertIn("ana@x.com", out)
         self.assertIn("&lt;b&gt;", out)
+
+
+class TestConfirmacionListaDeEspera(unittest.TestCase):
+    def test_manda_una_sola_vez_y_sigue_si_una_falla(self):
+        from telegram_link import confirm_new_signups
+        db = MemoryDB()
+        db.waitlist[1] = {"id": 1, "name": "Ana", "email": "ana@x.com", "invited": False}
+        db.waitlist[2] = {"id": 2, "name": "Mala", "email": "mala@x.com", "invited": False}
+        db.waitlist[3] = {"id": 3, "name": "Eva", "email": "eva@x.com", "invited": False}
+        enviados = []
+        def envio(to, name):
+            if to == "mala@x.com":
+                raise RuntimeError("casilla invalida")
+            enviados.append(to)
+        self.assertEqual(confirm_new_signups(db, envio), 2)
+        self.assertEqual(enviados, ["ana@x.com", "eva@x.com"])
+        self.assertEqual(confirm_new_signups(db, envio), 0)  # no repite
+        db.waitlist[4] = {"id": 4, "name": "Zoe", "email": "zoe@x.com", "invited": False}
+        self.assertEqual(confirm_new_signups(db, envio), 1)
+        self.assertEqual(confirm_new_signups(db, None), 0)  # sin SMTP no hace nada

@@ -83,7 +83,9 @@ def _make_bot():
         db, tg = SupabaseDB(url, key), Telegram(TELEGRAM_BOT_TOKEN)
         landing = os.environ.get("LANDING_URL", "")
         invite = mailer.send_invite if mailer.configured() else None
-        return lambda quiet=False: run_once(db, tg, landing_url=landing, send_invite=invite, quiet=quiet)
+        confirm = mailer.send_waitlist_confirmation if mailer.configured() else None
+        return lambda quiet=False: run_once(db, tg, landing_url=landing, send_invite=invite, quiet=quiet,
+                                            send_confirmation=confirm)
     except Exception as e:
         print(f"[loop] no pude armar el bot: {e}")
         return None

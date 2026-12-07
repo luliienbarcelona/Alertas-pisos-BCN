@@ -85,6 +85,9 @@ _LOCAL_IN_TITLE = re.compile(
     re.I)
 
 
+_COMMERCIAL_IN_TITLE = re.compile(r"commercial (?:space|premises|property)|espacio comercial|local comercial|espai comercial", re.I)
+
+
 def _title_starts_non_housing(title) -> bool:
     """El tipo de inmueble suele ir PRIMERO en el titulo ("Oficina en ...").
     Solo cuenta al principio: "Piso con despacho" o "Piso con garaje" son
@@ -93,7 +96,7 @@ def _title_starts_non_housing(title) -> bool:
     if t.startswith(_NON_HOUSING_TITLE_STARTS):
         return True
     # "Cozy local in Clot", "Local comercial en ...": local en cualquier parte del titulo
-    return bool(_LOCAL_IN_TITLE.search(t))
+    return bool(_LOCAL_IN_TITLE.search(t) or _COMMERCIAL_IN_TITLE.search(t))
 
 
 def _text_of(listing: dict) -> str:

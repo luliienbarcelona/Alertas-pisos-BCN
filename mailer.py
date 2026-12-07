@@ -58,6 +58,67 @@ def build_invite(to_email, name, link, from_addr, from_name):
     return msg
 
 
+WAITLIST_SUBJECT = "Estás en la lista de espera de Alerta de pisos BCN"
+
+
+def build_waitlist_confirmation(to_email, name, from_addr, from_name):
+    first = (name or "").strip().split(" ")[0] or "hola"
+    text = (
+        f"Hola {first}!\n\n"
+        "Gracias por anotarte a la beta de Alerta de pisos BCN. Los primeros 20 lugares ya se "
+        "ocuparon, así que quedaste en la lista de espera.\n\n"
+        "Voy sumando gente de a tandas, a medida que mejoro la herramienta con el feedback de "
+        "las primeras personas. Apenas haya un lugar para vos, te llega otro mail con tu acceso "
+        "personal. Mientras tanto no tenés que hacer nada.\n\n"
+        "Si no ves mis mails, revisá la carpeta de spam. Y si querés contarme algo más de lo que "
+        "buscás, respondé este mail.\n\n"
+        "Luli (@luliienbarcelona)\n"
+    )
+    body = (
+        f"<p>Hola {html.escape(first)}!</p>"
+        "<p>Gracias por anotarte a la beta de <b>Alerta de pisos BCN</b>. Los primeros 20 lugares ya "
+        "se ocuparon, así que quedaste en la <b>lista de espera</b>.</p>"
+        "<p>Voy sumando gente de a tandas, a medida que mejoro la herramienta con el feedback de las "
+        "primeras personas. Apenas haya un lugar para vos, te llega otro mail con tu acceso personal. "
+        "Mientras tanto no tenés que hacer nada.</p>"
+        '<p style="color:#6b665f;font-size:13px">Si no ves mis mails, revisá la carpeta de spam. '
+        "Y si querés contarme algo más de lo que buscás, respondé este mail.</p>"
+        "<p>Luli (@luliienbarcelona)</p>"
+    )
+    msg = EmailMessage()
+    msg["Subject"] = WAITLIST_SUBJECT
+    msg["From"] = formataddr((from_name, from_addr))
+    msg["To"] = to_email
+    msg.set_content(text)
+    msg.add_alternative(body, subtype="html")
+    return msg
+
+
+def _send(msg):
+    user = os.environ["SMTP_USER"]
+    password = os.environ["SMTP_PASSWORD"]
+    host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    port = int(os.environ.get("SMTP_PORT", "465"))
+    security = os.environ.get("SMTP_SECURITY", "ssl").lower()
+    if security == "ssl":
+        with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=30) as s:
+            s.login(user, password)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=30) as s:
+            if security == "starttls":
+                s.starttls(context=ssl.create_default_context())
+            if security != "none":
+                s.login(user, password)
+            s.send_message(msg)
+
+
+def send_waitlist_confirmation(to_email, name):
+    """Mail de "estas en la lista de espera". Lanza excepcion si falla."""
+    from_name = os.environ.get("SMTP_FROM_NAME", "Alerta de pisos BCN")
+    _send(build_waitlist_confirmation(to_email, name, os.environ["SMTP_USER"], from_name))
+
+
 def send_invite(to_email, name, link):
     """Manda la invitacion. Lanza excepcion si falla (el que llama decide que hacer)."""
     user = os.environ["SMTP_USER"]

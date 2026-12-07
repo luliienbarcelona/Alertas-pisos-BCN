@@ -230,6 +230,25 @@ def notify_new_signups(db, tg, admin_chat_id):
     return len(rows)
 
 
+def confirm_new_signups(db, send_confirmation):
+    """Manda el mail "estas en la lista de espera" a cada persona nueva (una sola vez, con marca en kv).
+    Si un mail falla se registra y se sigue: una casilla mala no frena a las demas."""
+    if not send_confirmation:
+        return 0
+    last = int(db.kv_get("wl_confirmed") or 0)
+    rows = [w for w in db.waitlist_pending(limit=50) if w["id"] > last and w.get("email")]
+    sent = 0
+    for w in rows:
+        try:
+            send_confirmation(w["email"], w.get("name"))
+            sent += 1
+        except Exception as e:
+            print(f"[link] no pude mandar la confirmacion a la lista #{w['id']}: {type(e).__name__}")
+    if rows:
+        db.kv_set("wl_confirmed", max(w["id"] for w in rows))
+    return sent
+
+
 def handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite):
     """Boton "Invitar" del aviso de nueva persona. Solo funciona desde el chat de la admin."""
     m = re.fullmatch(r"inv:(\d{1,18})", cb.get("data") or "")
@@ -286,12 +305,15 @@ def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None
     return len(updates)
 
 
-def run_once(db, tg, landing_url="", send_invite=None, quiet=False):
+def run_once(db, tg, landing_url="", send_invite=None, quiet=False, send_confirmation=None):
     """Una pasada completa del bot: atiende mensajes y manda las encuestas que toquen."""
     from survey import send_surveys
     n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite)
     surveys = send_surveys(db, tg)
     signups = notify_new_signups(db, tg, os.environ.get("TELEGRAM_CHAT_ID"))
+    confirmed = confirm_new_signups(db, send_confirmation)
+    if confirmed:
+        print(f"[link] {confirmed} confirmaciones de lista de espera enviadas")
     if not quiet or n or surveys or signups:
         print(f"[link] {n} mensajes procesados, {surveys} encuestas enviadas, {signups} personas nuevas avisadas")
     return n
@@ -305,4 +327,5 @@ if __name__ == "__main__":
 
     db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     run_once(db, Telegram(TELEGRAM_BOT_TOKEN), landing_url=os.environ.get("LANDING_URL", ""),
-             send_invite=mailer.send_invite if mailer.configured() else None)
+             send_invite=mailer.send_invite if mailer.configured() else None,
+             send_confirmation=mailer.send_waitlist_confirmation if mailer.configured() else None)
