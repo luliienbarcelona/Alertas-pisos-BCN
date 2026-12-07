@@ -42,5 +42,18 @@ def main():
             print(f"- {who} | filtros: {u.get('filters')}\n    {v.get('message')}\n    {fmt(listings.get(v.get('message')))}")
 
 
+def filtros_por_persona(db):
+    """Para cada cuenta: sus filtros y cuantos pisos activos encajan hoy (explica backlogs vacios)."""
+    from matching import matches
+    activos = db.active_listings()
+    print(f"\n===== FILTROS POR PERSONA (pisos activos hoy: {len(activos)}) =====")
+    for u in db._req("GET", "users", {"select": "id,name,filters,is_test,telegram_chat_id", "order": "id"}):
+        f = u.get("filters") or {}
+        n = sum(1 for l in activos if matches(f, l, "new"))
+        print(f"- #{u['id']} {u.get('name')}{' (prueba)' if u.get('is_test') else ''} | vinculada={u.get('telegram_chat_id') is not None} "
+              f"| encajan hoy: {n} | {f}")
+
+
 if __name__ == "__main__":
     main()
+    filtros_por_persona(SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"]))
