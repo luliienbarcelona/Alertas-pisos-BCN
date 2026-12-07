@@ -79,6 +79,9 @@ class SupabaseDB:
                   {"id": f"eq.{user_id}", "cursor_event_id": f"eq.{claimed_cursor}"},
                   {"cursor_event_id": back_to})
 
+    def users_basic(self):
+        return self._req("GET", "users", {"select": "id,name,status,is_test,telegram_chat_id,created_at"})
+
     def set_status(self, user_id, status):
         self._req("PATCH", "users", {"id": f"eq.{user_id}"}, {"status": status})
 
@@ -332,6 +335,9 @@ class MemoryDB:
         u = self.users[user_id]
         if u["cursor_event_id"] == claimed_cursor:
             u["cursor_event_id"] = back_to
+
+    def users_basic(self):
+        return [copy.deepcopy(u) for u in self.users.values()]
 
     def set_status(self, user_id, status):
         self.users[user_id]["status"] = status

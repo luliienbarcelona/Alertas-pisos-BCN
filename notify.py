@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import html
+from datetime import datetime, timezone
 
 import requests
 
@@ -41,7 +42,27 @@ _PETS_TXT = {
 }
 
 
-def format_listing_message(listing: dict, kind: str = "new", prev_price=None) -> str:
+def _detected_txt(listing, kind, now=None):
+    """'Detectado hace 3 min' (aviso nuevo) o 'Visto por primera vez hace 2 días' (disponible ahora).
+    first_seen_at es cuando lo vio nuestro scraper por primera vez, no cuando lo publicaron."""
+    if kind not in ("new", "available") or not listing.get("first_seen_at"):
+        return None
+    try:
+        seen = datetime.fromisoformat(str(listing["first_seen_at"]).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    mins = max(1, int(((now or datetime.now(timezone.utc)) - seen).total_seconds() // 60))
+    if mins < 60:
+        ago = f"{mins} min"
+    elif mins < 60 * 24:
+        ago = f"{mins // 60} h"
+    else:
+        d = mins // (60 * 24)
+        ago = f"{d} día" + ("s" if d != 1 else "")
+    return f"⏱ Detectado hace {ago}" if kind == "new" else f"⏱ Lo vi por primera vez hace {ago}"
+
+
+def format_listing_message(listing: dict, kind: str = "new", prev_price=None, now=None) -> str:
     """Mensaje para un usuario. listing viene de la tabla listings.
     kind: "new" (piso nuevo) o "price_drop" (bajó de precio)."""
     zone = listing.get("barrio") or listing.get("zone") or "?"
@@ -61,7 +82,8 @@ def format_listing_message(listing: dict, kind: str = "new", prev_price=None) ->
     header = {"new": "🚨 <b>NUEVO PISO</b>", "available": "🏠 <b>DISPONIBLE AHORA</b>"}.get(
         kind, "💸 <b>BAJÓ DE PRECIO</b>")
 
-    lines = [header, "", f"📍 {html.escape(place)}", f"💰 {price_txt}", f"📐 {m2_txt}"]
+    age = _detected_txt(listing, kind, now)
+    lines = [header] + ([age] if age else []) + ["", f"📍 {html.escape(place)}", f"💰 {price_txt}", f"📐 {m2_txt}"]
     if beds:
         lines.append(f"🛏 {beds} hab.")
     lines.append(f"🏠 {rental_type}")

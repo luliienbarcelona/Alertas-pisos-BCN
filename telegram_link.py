@@ -24,6 +24,7 @@ import html
 import os
 import re
 import time
+from datetime import datetime, timedelta, timezone
 
 from matching import matches
 from notify import format_listing_message
@@ -181,7 +182,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba", "/anunciar") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba", "/anunciar", "/cupo") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
@@ -213,6 +214,18 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                 return
             db.reset_beta()
             reply("Listo: lista de espera, cuentas, feedback y visitas en cero (las cuentas de prueba siguen).")
+        elif cmd == "/cupo":
+            if arg.isdigit():
+                db.kv_set("cupo_max", int(arg))
+            cap, ocupados, users = cupo_estado(db)
+            reply(f"Cupo: {ocupados} de {cap} ocupados "
+                  f"({sum(1 for u in users if u['status'] == 'active')} activas, "
+                  f"{sum(1 for u in users if u['status'] == 'invited')} invitadas sin conectar, "
+                  f"{sum(1 for u in users if u['status'] == 'paused')} pausadas). "
+                  f"Lista de espera: {len(db.waitlist_pending(limit=200))}.\n"
+                  + ("Invitación automática desactivada (cupo 0)." if cap == 0 else
+                     "Cuando hay cupo libre invito solo a la siguiente de la lista.")
+                  + "\nPara cambiar el cupo: /cupo 25")
         elif cmd == "/anunciar":
             if arg.lower() == "confirmar":
                 draft = db.kv_get("anuncio_borrador")
@@ -279,6 +292,63 @@ def do_invite(db, w, tag, landing_url, send_invite):
         return f"Invitación enviada por mail a {w['name']} ({w['email']}).\nPor si querés reenviarla vos:\n{link}"
     why = f"Motivo: {html.escape(err)}\n" if err else "No hay SMTP configurado.\n"
     return f"No pude mandar el mail. {why}Invitación para {w['name']}, reenviala vos:\n{link}"
+
+
+CUPO_POR_DEFECTO = 20
+AUTOPAUSE_HORAS = 48
+# a quienes ya se les aviso de un plazo de 48 h no se les pausa antes de esta fecha
+AUTOPAUSE_DESDE = datetime(2026, 12, 9, tzinfo=timezone.utc)
+_housekeeping_last = [0.0]
+
+
+def _utc(s):
+    return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+
+
+def cupo_estado(db):
+    users = [u for u in db.users_basic() if not u.get("is_test")]
+    cap = int(db.kv_get("cupo_max") or CUPO_POR_DEFECTO)
+    ocupados = sum(1 for u in users if u["status"] in ("invited", "active"))
+    return cap, ocupados, users
+
+
+def housekeeping(db, tg, admin_chat, landing_url, send_invite, now=None):
+    """Cada tanto: (1) pausa cuentas invitadas que no conectaron Telegram en 48 h, lo que libera su cupo;
+    (2) si hay cupo libre, invita a la siguiente persona de la lista de espera. Avisa a la admin de todo."""
+    now = now or datetime.now(timezone.utc)
+    cap, ocupados, users = cupo_estado(db)
+    paused = []
+    if now >= AUTOPAUSE_DESDE:
+        for u in users:
+            if (u["status"] == "invited" and u.get("telegram_chat_id") is None and u.get("created_at")
+                    and now - _utc(u["created_at"]) > timedelta(hours=AUTOPAUSE_HORAS)):
+                db.set_status(u["id"], "paused")
+                paused.append(u.get("name") or f"#{u['id']}")
+        ocupados -= len(paused)
+    if paused and admin_chat:
+        tg.send(admin_chat, f"⏸️ Pausé {len(paused)} cuenta(s) que no conectaron Telegram en {AUTOPAUSE_HORAS} h "
+                            f"(se libera su cupo): {html.escape(', '.join(paused))}")
+    invited = 0
+    libres = cap - ocupados
+    if libres > 0 and send_invite and landing_url:
+        for w in db.waitlist_pending(limit=libres):
+            res = do_invite(db, w, None, landing_url, send_invite)
+            invited += 1
+            if admin_chat:
+                tg.send(admin_chat, f"🎟️ Había cupo libre ({ocupados + invited}/{cap}): invité a {html.escape(w['name'])} "
+                                    f"automáticamente.\n{res}")
+    return len(paused), invited
+
+
+def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=300):
+    if time.monotonic() - _housekeeping_last[0] < every:
+        return 0, 0
+    _housekeeping_last[0] = time.monotonic()
+    try:
+        return housekeeping(db, tg, admin_chat, landing_url, send_invite)
+    except Exception as e:
+        print(f"[link] housekeeping fallo: {type(e).__name__}: {e}")
+        return 0, 0
 
 
 def notify_new_signups(db, tg, admin_chat_id):
@@ -395,6 +465,7 @@ def run_once(db, tg, landing_url="", send_invite=None, quiet=False, send_confirm
     surveys = send_surveys(db, tg)
     signups = notify_new_signups(db, tg, os.environ.get("TELEGRAM_CHAT_ID"))
     confirmed = confirm_new_signups(db, send_confirmation)
+    housekeeping_throttled(db, tg, os.environ.get("TELEGRAM_CHAT_ID"), landing_url, send_invite)
     if confirmed:
         print(f"[link] {confirmed} confirmaciones de lista de espera enviadas")
     if not quiet or n or surveys or signups:

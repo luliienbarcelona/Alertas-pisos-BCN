@@ -533,3 +533,56 @@ class TestAnuncio(unittest.TestCase):
         self.assertEqual(sorted(c for c, _ in tg.sent if c in (1, 2, 3)), [1, 2])   # pausada y sin Telegram, no
         n = len(tg.sent); handle_update(db, tg, U("/anunciar confirmar"), "99", "")
         self.assertIn("No hay ningún anuncio", tg.sent[-1][1]); self.assertEqual(len([1 for c, _ in tg.sent if c in (1, 2)]), 2)
+
+
+class TestCupoAutomatico(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime, timezone, timedelta
+        self.now = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+        self.old = (self.now - timedelta(hours=60)).isoformat()
+        self.new = (self.now - timedelta(hours=5)).isoformat()
+
+    def test_pausa_las_inactivas_y_invita_a_la_siguiente(self):
+        from telegram_link import housekeeping
+        db = MemoryDB(); tg = FakeTG()
+        db.kv_set("cupo_max", 3)
+        db.add_user(status="active", telegram_chat_id=1, created_at=self.old)
+        db.add_user(status="invited", telegram_chat_id=None, created_at=self.old, name="Vieja")     # se pausa
+        db.add_user(status="invited", telegram_chat_id=None, created_at=self.new)                    # todavia tiene tiempo
+        db.add_user(status="invited", telegram_chat_id=None, created_at=self.old, is_test=True)      # prueba: no se toca
+        for i, n in enumerate(("W1", "W2", "W3")):
+            db.waitlist[i + 1] = {"id": i + 1, "name": n, "email": f"{n}@x.com", "invited": False}
+        enviados = []
+        paused, invited = housekeeping(db, tg, "99", "https://l.example/", lambda to, name, link: enviados.append(to), now=self.now)
+        self.assertEqual((paused, invited), (1, 1))               # 3 de cupo: activa + nueva + W1
+        self.assertEqual(enviados, ["W1@x.com"])
+        self.assertIn("Vieja", " ".join(t for _, t in tg.sent))
+        self.assertEqual(housekeeping(db, tg, "99", "https://l.example/", lambda *a: None, now=self.now), (0, 0))   # cupo lleno
+
+    def test_antes_de_la_fecha_no_pausa_y_cupo_cero_no_invita(self):
+        from datetime import datetime, timezone
+        from telegram_link import housekeeping
+        db = MemoryDB(); tg = FakeTG()
+        db.add_user(status="invited", telegram_chat_id=None, created_at=self.old)
+        db.waitlist[1] = {"id": 1, "name": "W", "email": "w@x.com", "invited": False}
+        early = datetime(2026, 12, 8, 9, 0, tzinfo=timezone.utc)
+        self.assertEqual(housekeeping(db, tg, "99", "https://l/", lambda *a: None, now=early), (0, 1))
+        db2 = MemoryDB(); db2.kv_set("cupo_max", 0); db2.waitlist[1] = {"id": 1, "name": "W", "email": "w@x.com", "invited": False}
+        self.assertEqual(housekeeping(db2, FakeTG(), "99", "https://l/", lambda *a: None, now=self.now), (0, 0))
+
+    def test_comando_cupo(self):
+        db = MemoryDB(); tg = FakeTG()
+        handle_update(db, tg, {"update_id": 1, "message": {"chat": {"id": 99}, "text": "/cupo 25"}}, "99", "")
+        self.assertIn("de 25 ocupados", tg.sent[-1][1])
+
+
+class TestEdadDelAviso(unittest.TestCase):
+    def test_detectado_hace(self):
+        from datetime import datetime, timezone, timedelta
+        from notify import format_listing_message
+        now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+        l = {"price": 1000, "m2": 50, "url": "https://x/1", "first_seen_at": (now - timedelta(minutes=3)).isoformat()}
+        self.assertIn("Detectado hace 3 min", format_listing_message(l, "new", now=now))
+        l["first_seen_at"] = (now - timedelta(days=2, hours=1)).isoformat()
+        self.assertIn("primera vez hace 2 días", format_listing_message(l, "available", now=now))
+        self.assertNotIn("⏱", format_listing_message(l, "price_drop", prev_price=1100, now=now))
