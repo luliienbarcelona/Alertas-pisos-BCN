@@ -586,3 +586,25 @@ class TestEdadDelAviso(unittest.TestCase):
         l["first_seen_at"] = (now - timedelta(days=2, hours=1)).isoformat()
         self.assertIn("primera vez hace 2 días", format_listing_message(l, "available", now=now))
         self.assertNotIn("⏱", format_listing_message(l, "price_drop", prev_price=1100, now=now))
+
+
+class TestResumenUnaVezAlDia(unittest.TestCase):
+    def test_hora_y_una_sola_vez(self):
+        from datetime import datetime, timezone
+        import daily_summary as d
+        calls = []
+        from unittest import mock
+        for p in (mock.patch.object(d, "build", lambda data: ("resumen", 7)), mock.patch.object(d, "collect", lambda db, now: {})):
+            p.start(); self.addCleanup(p.stop)
+        class TG:
+            def send(s, chat, text, **k): calls.append(chat); return "ok"
+        db = MemoryDB()
+        antes = datetime(2026, 12, 8, 7, 0, tzinfo=timezone.utc)     # 08:00 en Barcelona
+        despues = datetime(2026, 12, 8, 7, 45, tzinfo=timezone.utc)  # 08:45
+        self.assertFalse(d.send_daily(db, TG(), "99", now=antes))
+        self.assertTrue(d.send_daily(db, TG(), "99", now=despues))
+        self.assertFalse(d.send_daily(db, TG(), "99", now=despues))  # ya salio hoy
+        self.assertTrue(d.send_daily(db, TG(), "99", now=despues, force=True))
+        manana = datetime(2026, 12, 9, 7, 45, tzinfo=timezone.utc)
+        self.assertTrue(d.send_daily(db, TG(), "99", now=manana))
+        self.assertEqual(len(calls), 3)

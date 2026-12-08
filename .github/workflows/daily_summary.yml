@@ -1,10 +1,12 @@
 name: Resumen diario
 
 # Todas las mañanas manda a la admin, por Telegram, un resumen de las ultimas 24 h.
-# Corre a las 07:30 UTC (08:30 en invierno, 09:30 en verano en Barcelona).
+# Programado a las 07:30 UTC, pero GitHub a veces demora o salta las corridas programadas, asi que el bot
+# (que corre todo el dia) tambien lo manda a las 08:30 de Barcelona. Se manda una sola vez por dia.
 on:
   schedule:
-    - cron: "30 7 * * *"
+    - cron: "35 6 * * *"
+    - cron: "35 7 * * *"
   workflow_dispatch: {}
 
 jobs:
@@ -22,4 +24,5 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          DAILY_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: python daily_summary.py

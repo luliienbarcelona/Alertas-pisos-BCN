@@ -108,17 +108,39 @@ def build(d):
     return "\n".join(lines), total_sent
 
 
+HORA_ENVIO = (8, 30)   # hora de Barcelona
+
+
+def _hoy_bcn(now):
+    from zoneinfo import ZoneInfo
+    return now.astimezone(ZoneInfo("Europe/Madrid"))
+
+
+def send_daily(db, tg, admin_chat, now=None, force=False):
+    """Manda el resumen una sola vez por dia (marca en kv). Devuelve True si lo mando.
+    Lo usan el workflow programado y el bot, que corre todo el dia: el que llegue primero lo manda."""
+    now = now or datetime.now(timezone.utc)
+    local = _hoy_bcn(now)
+    day = local.date().isoformat()
+    if not force:
+        if (local.hour, local.minute) < HORA_ENVIO or db.kv_get("daily_summary_date") == day:
+            return False
+    text, total = build(collect(db, now))
+    print(text)
+    res = tg.send(admin_chat, text)
+    if res != "ok":
+        raise RuntimeError(f"no se pudo enviar el resumen: {res}")
+    db.kv_set("daily_sent_total", total)
+    db.kv_set("daily_summary_date", day)
+    return True
+
+
 def main():
     from config import TELEGRAM_BOT_TOKEN
     db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
-    now = datetime.now(timezone.utc)
-    text, total = build(collect(db, now))
-    print(text)
-    res = Telegram(TELEGRAM_BOT_TOKEN).send(os.environ["TELEGRAM_CHAT_ID"], text)
-    if res == "ok":
-        db.kv_set("daily_sent_total", total)
-    else:
-        raise SystemExit(f"no se pudo enviar el resumen: {res}")
+    force = os.environ.get("DAILY_FORCE") == "1"
+    if not send_daily(db, Telegram(TELEGRAM_BOT_TOKEN), os.environ["TELEGRAM_CHAT_ID"], force=force):
+        print("El resumen de hoy ya salio (o todavia no es la hora).")
 
 
 if __name__ == "__main__":

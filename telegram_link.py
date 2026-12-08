@@ -345,6 +345,9 @@ def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=3
         return 0, 0
     _housekeeping_last[0] = time.monotonic()
     try:
+        if admin_chat and hasattr(db, "_req"):
+            from daily_summary import send_daily
+            send_daily(db, tg, admin_chat)
         return housekeeping(db, tg, admin_chat, landing_url, send_invite)
     except Exception as e:
         print(f"[link] housekeeping fallo: {type(e).__name__}: {e}")
