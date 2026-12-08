@@ -43,11 +43,26 @@ def _event(key, kind, price, prev_price, silent):
     return ev
 
 
+def _fingerprint(barrio, price, m2, beds):
+    """Mismo piso publicado por dos fuentes: igual barrio, precio y m2 (y habitaciones si ambas las traen)."""
+    if not barrio or price is None or m2 is None:
+        return None
+    return (str(barrio), round(float(price)), round(float(m2)))
+
+
 def ingest(listings, store):
     """Devuelve un resumen {nuevos, bajas, ocultos, silenciosos, new_keys}."""
     known = store.fetch_known()
     known_sources = {v["source"] for v in known.values()}
     new_sources = {l.get("source") for l in listings} - known_sources
+
+    # piso -> fuente que ya lo mostro (solo visibles), para no avisar dos veces el mismo piso de dos fuentes
+    shown_by = {}
+    for v in known.values():
+        if not v.get("hidden_reason"):
+            fp = _fingerprint(v.get("barrio"), v.get("price"), v.get("m2"), v.get("beds"))
+            if fp:
+                shown_by.setdefault(fp, (v.get("source"), v.get("beds")))
 
     rows, events = {}, []
     summary = {"nuevos": 0, "bajas": 0, "ocultos": 0, "silenciosos": 0}
@@ -69,12 +84,22 @@ def ingest(listings, store):
             hidden_info.setdefault(listing["hidden_reason"], []).append(
                 f"{listing.get('source')} | {price} € | {(listing.get('title') or '').strip()[:50]} | {listing.get('url')}")
 
+        if key not in known and not hidden:
+            fp = _fingerprint(listing.get("barrio"), price, listing.get("m2"), listing.get("beds"))
+            prev_src = shown_by.get(fp) if fp else None
+            if prev_src and prev_src[0] != listing.get("source") and (
+                    prev_src[1] is None or listing.get("beds") is None or prev_src[1] == listing.get("beds")):
+                listing["hidden_reason"] = "duplicate"
+                hidden = True
+            elif fp:
+                shown_by[fp] = (listing.get("source"), listing.get("beds"))
+
         if key not in known:
             rows[key] = _row(listing, key)
             if hidden:
                 summary["ocultos"] += 1
                 continue
-            silent = listing.get("source") in new_sources
+            silent = listing.get("source") in new_sources or bool(listing.get("silent_new"))
             events.append(_event(key, "new", price, None, silent))
             new_keys.add(key)
             summary["silenciosos" if silent else "nuevos"] += 1

@@ -139,7 +139,7 @@ def main():
         started = time.monotonic()
         print(f"\n[loop] iteracion {i} ({time.strftime('%H:%M:%S')})")
         try:
-            tier1.main(include_fotocasa=False)  # Fotocasa siempre da 0 (anti-bots): no se pide
+            tier1.main(include_fotocasa=(i % FOTOCASA_EVERY == 0))  # Fotocasa: ~cada 10 min
         except Exception as e:
             print(f"[loop] la iteracion {i} fallo: {e}")
         if beat:
