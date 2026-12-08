@@ -150,3 +150,14 @@ class TestFichaDetalle(unittest.TestCase):
         out = fill_from_detail(ls, parse_selekta, "t")
         self.assertEqual([(l["url"], l["m2"], l["beds"]) for l in out], [("u1", 60.0, 2), ("u3", 50.0, 1)])
         d._cache.clear()
+
+
+class TestPaginaIndice(unittest.TestCase):
+    def test_alquilar_no_es_un_piso(self):
+        from quality import classify, enrich_listing
+        def hid(u):
+            l = {"url": u, "title": "alquilar Propiedades de lujo", "price": 2400, "m2": 246, "beds": 3, "snippet": ""}
+            enrich_listing(l); return classify(l)["hidden_reason"]
+        self.assertEqual(hid("https://www.premiumhouses.es/alquilar"), "not_a_listing")
+        self.assertEqual(hid("https://www.premiumhouses.es/en/rent/"), "not_a_listing")
+        self.assertIsNone(hid("https://www.premiumhouses.es/barcelona/piso-en-alquiler-eixample-123"))

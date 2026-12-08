@@ -138,6 +138,8 @@ def enrich_listing(listing: dict) -> dict:
 # Paginas que no son fichas de alquiler: noticias, blog, prensa (un sitio de asociacion de vecinos
 # colo 2000 notas de prensa como si fueran pisos).
 _NOT_LISTING_PATH = re.compile(r"/(noticia|noticias|noticies|news|blog|actualitat|actualidad|article|articulo|premsa|prensa)(/|-|$)")
+# Paginas indice de una seccion ("/alquilar", "/alquiler", "/rent"): no son un piso.
+_SECTION_INDEX_PATH = re.compile(r"^/(?:[a-z]{2}/)?(alquilar|alquiler|alquileres|lloguer|rent|rentals?|propiedades)/?$")
 
 # "Llogat" / "Alquilado" / "Reservado" al principio del titulo: el piso ya no esta disponible.
 _UNAVAILABLE_TITLE = re.compile(r"^(llogat|llogada|alquilad[oa]|rented|reservad[oa]|reservat|reservada)\b")
@@ -165,7 +167,8 @@ def _is_other_town(listing) -> bool:
 
 
 def _is_not_listing(listing) -> bool:
-    return bool(_NOT_LISTING_PATH.search(urlparse(str(listing.get("url") or "")).path.lower()))
+    path = urlparse(str(listing.get("url") or "")).path.lower()
+    return bool(_NOT_LISTING_PATH.search(path) or _SECTION_INDEX_PATH.match(path))
 
 
 def _is_unavailable(listing) -> bool:
