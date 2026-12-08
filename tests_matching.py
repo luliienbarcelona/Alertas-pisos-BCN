@@ -161,3 +161,40 @@ class TestPaginaIndice(unittest.TestCase):
         self.assertEqual(hid("https://www.premiumhouses.es/alquilar"), "not_a_listing")
         self.assertEqual(hid("https://www.premiumhouses.es/en/rent/"), "not_a_listing")
         self.assertIsNone(hid("https://www.premiumhouses.es/barcelona/piso-en-alquiler-eixample-123"))
+
+
+class TestFotocasa(unittest.TestCase):
+    ITEM = {"rawPrice": 1500, "buildingType": "Flat", "address": {"neighborhood": "El Poblenou", "district": "Sant Martí"},
+            "features": [{"key": "surface", "value": 70}, {"key": "rooms", "value": 2}],
+            "detail": {"es-ES": "/es/alquiler/vivienda/barcelona-capital/ascensor/123456789/d"},
+            "description": "Piso luminoso con ascensor.", "date": {"diff": 0, "unit": "NOW"}, "dynamicFeatures": []}
+
+    def test_parse(self):
+        from sources.fotocasa import parse_item
+        l = parse_item(self.ITEM)
+        self.assertEqual((l["price"], l["m2"], l["beds"]), (1500.0, 70.0, 2))
+        self.assertEqual(l["url"], "https://www.fotocasa.es/es/alquiler/vivienda/barcelona-capital/ascensor/123456789/d")
+        self.assertFalse(l["is_short_term"]); self.assertFalse(l["silent_new"])
+        self.assertIn("Poblenou", l["zone"])
+        old = dict(self.ITEM, date={"diff": 30, "unit": "DAYS"})
+        self.assertTrue(parse_item(old)["silent_new"])
+        temp = dict(self.ITEM, isTemporaryRental=True)
+        self.assertTrue(parse_item(temp)["is_short_term"])
+        self.assertIsNone(parse_item(dict(self.ITEM, rawPrice=None)))
+
+
+class TestDuplicadoEntreFuentes(unittest.TestCase):
+    def test_mismo_piso_de_dos_fuentes_se_avisa_una_vez(self):
+        from ingest import ingest
+        from store import FileStore
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            st = FileStore(os.path.join(d, "s.json"))
+            base = {"zone": "El Poblenou", "title": "Piso en El Poblenou", "price": 1500.0, "m2": 70.0, "beds": 2, "snippet": ""}
+            a = dict(base, url="https://agencia.com/p1", source="Agencia A")
+            b = dict(base, url="https://www.fotocasa.es/x/1/d", source="Fotocasa")
+            r1 = ingest([a], st)
+            r2 = ingest([b], st)
+            self.assertEqual(r1["nuevos"] + r1["silenciosos"], 1)
+            self.assertEqual(r2["nuevos"] + r2["silenciosos"], 0)   # el mismo piso: no se vuelve a avisar
+            self.assertEqual(st.data["listings"]["https://www.fotocasa.es/x/1/d"]["hidden_reason"], "duplicate")

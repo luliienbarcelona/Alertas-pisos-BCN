@@ -65,7 +65,7 @@ def run_citywide(scrape_fn, source_name: str, all_listings: list,
     time.sleep(2)
 
 
-def main(include_fotocasa: bool = False):  # Fotocasa nunca funciono (anti-bots)
+def main(include_fotocasa: bool = False):
     all_listings = []
     health_state = health.load_health()
     health_alerts = []
@@ -82,7 +82,7 @@ def main(include_fotocasa: bool = False):  # Fotocasa nunca funciono (anti-bots)
 
     if include_fotocasa:
         print("Scrapeando Fotocasa...")
-        run_source(fotocasa.scrape_zone, FOTOCASA_ZONES, all_listings, "Fotocasa", health_state, health_alerts)
+        run_citywide(fotocasa.scrape_all_zones, "Fotocasa", all_listings, health_state, health_alerts)
 
     print(f"\nTotal de anuncios crudos encontrados: {len(all_listings)}")
 
