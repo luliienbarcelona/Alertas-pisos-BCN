@@ -14,9 +14,23 @@ class Telegram:
     def _url(self, method):
         return f"https://api.telegram.org/bot{self.token}/{method}"
 
-    def send(self, chat_id, text, preview=False, buttons=None, preview_url=None):
+    def send(self, chat_id, text, preview=False, buttons=None, preview_url=None, photo_url=None):
         """Devuelve "ok", "blocked" (la persona bloqueo el bot o borro el
         chat: hay que pausarla) o "retry" (error transitorio)."""
+        if photo_url and len(text) <= 1000:  # foto con el aviso de pie; si falla, cae al mensaje normal
+            pp = {"chat_id": chat_id, "photo": photo_url, "caption": text, "parse_mode": "HTML"}
+            if buttons:
+                pp["reply_markup"] = {"inline_keyboard": [
+                    [{"text": a, "callback_data": b} for a, b in row] for row in buttons]}
+            try:
+                resp = self.http.post(self._url("sendPhoto"), json=pp, timeout=20)
+                if resp.status_code == 200:
+                    return "ok"
+                if resp.status_code == 403:
+                    return "blocked"
+                print(f"[tg] sendPhoto {resp.status_code}: {resp.text[:150]}")
+            except requests.RequestException as e:
+                print(f"[tg] sendPhoto error de red: {e}")
         payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML",
                    "disable_web_page_preview": not preview}
         if preview_url:  # vista previa (con la foto del anuncio) de ESTE link, no del primero que aparezca

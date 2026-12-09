@@ -608,3 +608,28 @@ class TestResumenUnaVezAlDia(unittest.TestCase):
         manana = datetime(2026, 12, 9, 7, 45, tzinfo=timezone.utc)
         self.assertTrue(d.send_daily(db, TG(), "99", now=manana))
         self.assertEqual(len(calls), 3)
+
+
+class TestFotoPrincipal(unittest.TestCase):
+    def test_extrae_foto_de_sh_sin_og_image(self):
+        import photos
+        html = '<html><head><meta property="og:title" content="Generico"></head><body><img src="/logo.png"><img src="https://gh.serveishabitatge.com/inmuebles/imagenes/16556/abc.jpg"></body></html>'
+        self.assertEqual(photos.extract_photo(html), "https://gh.serveishabitatge.com/inmuebles/imagenes/16556/abc.jpg")
+        self.assertEqual(photos.extract_photo('<meta property="og:image" content="https://x/y.jpg">'), "https://x/y.jpg")
+
+    def test_solo_busca_en_fuentes_sin_vista_previa(self):
+        import photos
+        self.assertIsNone(photos.photo_for({"source": "Fotocasa", "url": "https://www.fotocasa.es/x"}))
+
+    def test_sendphoto_cae_a_mensaje_si_falla(self):
+        from tg import Telegram
+        calls = []
+        class R:
+            def __init__(s, c, t=""): s.status_code, s.text = c, t
+        class S:
+            def post(s, url, json=None, timeout=0):
+                calls.append(url.rsplit("/", 1)[-1])
+                return R(400, "bad") if url.endswith("sendPhoto") else R(200)
+        t = Telegram("T", session=S())
+        self.assertEqual(t.send(1, "hola", photo_url="https://x/y.jpg", buttons=[[("a", "b")]]), "ok")
+        self.assertEqual(calls, ["sendPhoto", "sendMessage"])

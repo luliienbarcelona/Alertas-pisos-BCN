@@ -26,6 +26,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+import photos
 from matching import matches
 from notify import format_listing_message
 
@@ -94,8 +95,9 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
     tg.send(chat_id, intro)
     sent = 0
     for l in shown:
+        kw = {"photo_url": photo} if (photo := photos.photo_for(l)) else {}
         res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"),
-                      buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]])
+                      buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]], **kw)
         if res == "blocked":
             break
         sent += 1
