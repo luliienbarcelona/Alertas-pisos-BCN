@@ -15,7 +15,8 @@ class T(unittest.TestCase):
         self.assertFalse(matches({"min_m2": 70}, dict(L, m2=None)))  # pidio minimo: sin dato no se manda
         self.assertTrue(matches({}, dict(L, m2=None)))
         self.assertFalse(matches({"min_beds": 3}, L))
-        self.assertTrue(matches({"min_beds": 3}, dict(L, beds=None)))
+        self.assertFalse(matches({"min_beds": 3}, dict(L, beds=None)))  # pidio 2+: sin dato no se manda
+        self.assertTrue(matches({"min_beds": 1}, dict(L, beds=None)))
     def test_barrio_and_district(self):
         self.assertTrue(matches({"barrios": ["El Poblenou"]}, L))
         self.assertFalse(matches({"barrios": ["El Clot"]}, L))

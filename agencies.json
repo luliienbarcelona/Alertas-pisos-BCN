@@ -1701,7 +1701,7 @@
     "module": null,
     "href_pattern": null,
     "tier": 2,
-    "active": true,
+    "active": false,
     "last_scrape": "2026-12-09T01:52:08+00:00",
     "last_new_listing": "2026-12-04T19:56:09+00:00",
     "failure_count": 0,
