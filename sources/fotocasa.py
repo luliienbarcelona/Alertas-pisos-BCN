@@ -20,7 +20,16 @@ import requests
 from bs4 import BeautifulSoup
 
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
+from barrios import BARRIOS, normalize
 from sources.zone_match import match_zone
+
+_OFFICIAL = {normalize(b["name"]): b["name"] for b in BARRIOS}
+
+
+def _zone_of(neighborhood, district):
+    """Fotocasa trae el barrio como campo propio: primero nombre exacto (sirve para barrios con nombre comun como Porta), despues el matcher de texto."""
+    exact = _OFFICIAL.get(normalize(neighborhood))
+    return exact or match_zone(neighborhood) or match_zone(district or "") or neighborhood or "Barcelona"
 
 BASE = "https://www.fotocasa.es"
 URL = BASE + "/es/alquiler/viviendas/barcelona-capital/todas-las-zonas/l"
@@ -62,7 +71,7 @@ def parse_item(item):
         return None
     addr = item.get("address") or {}
     neighborhood = addr.get("neighborhood") or addr.get("upperLevel") or ""
-    zone = match_zone(neighborhood) or match_zone(addr.get("district") or "") or neighborhood or "Barcelona"
+    zone = _zone_of(neighborhood, addr.get("district"))
     m2, rooms = _feature(item, "surface"), _feature(item, "rooms")
     desc = re.sub(r"\s+", " ", item.get("description") or "").strip()
     kind = "Piso" if str(item.get("buildingType")) == "Flat" else str(item.get("buildingType") or "Vivienda")

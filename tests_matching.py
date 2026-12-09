@@ -198,3 +198,10 @@ class TestDuplicadoEntreFuentes(unittest.TestCase):
             self.assertEqual(r1["nuevos"] + r1["silenciosos"], 1)
             self.assertEqual(r2["nuevos"] + r2["silenciosos"], 0)   # el mismo piso: no se vuelve a avisar
             self.assertEqual(st.data["listings"]["https://www.fotocasa.es/x/1/d"]["hidden_reason"], "duplicate")
+
+
+class TestFotocasaBarrioExacto(unittest.TestCase):
+    def test_porta_no_cae_al_distrito(self):
+        from sources.fotocasa import parse_item
+        it = dict(TestFotocasa.ITEM, address={"neighborhood": "Porta", "district": "Nou Barris"})
+        self.assertEqual(parse_item(it)["zone"], "Porta")
