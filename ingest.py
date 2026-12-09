@@ -110,6 +110,13 @@ def ingest(listings, store):
             rows[key] = _row(listing, key, prev_price=prev)
             events.append(_event(key, "price_drop", price, prev, False))
             summary["bajas"] += 1
+        else:
+            k = known[key]
+            filled = (k.get("m2") is None and listing.get("m2") is not None) or \
+                     (k.get("beds") is None and listing.get("beds") is not None)
+            newly_hidden = hidden and not k.get("hidden_reason")
+            if filled or newly_hidden:   # datos que antes no se pudieron leer, o ya no esta disponible
+                rows[key] = _row(listing, key)
 
     if rows or events:
         store.write(list(rows.values()), events)

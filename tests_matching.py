@@ -205,3 +205,19 @@ class TestFotocasaBarrioExacto(unittest.TestCase):
         from sources.fotocasa import parse_item
         it = dict(TestFotocasa.ITEM, address={"neighborhood": "Porta", "district": "Nou Barris"})
         self.assertEqual(parse_item(it)["zone"], "Porta")
+
+
+class TestActualizarConocidos(unittest.TestCase):
+    def test_completa_m2_de_un_piso_ya_guardado(self):
+        from ingest import ingest
+        from store import FileStore
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            st = FileStore(os.path.join(d, "s.json"))
+            base = {"zone": "El Poblenou", "title": "Piso en El Poblenou", "price": 1500.0, "beds": None, "snippet": "",
+                    "url": "https://agencia.com/p9", "source": "Agencia A"}
+            ingest([dict(base, m2=None)], st)
+            self.assertIsNone(st.data["listings"]["https://agencia.com/p9"]["m2"])
+            ingest([dict(base, m2=70.0, beds=2)], st)
+            r = st.data["listings"]["https://agencia.com/p9"]
+            self.assertEqual((r["m2"], r["beds"]), (70.0, 2))
