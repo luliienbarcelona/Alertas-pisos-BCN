@@ -234,3 +234,15 @@ class TestPisosCom(unittest.TestCase):
         self.assertEqual((l["price"], l["m2"], l["beds"]), (1250.0, 55.0, 2))
         self.assertEqual(l["url"], "https://www.pisos.com/alquilar/piso-el_raval08001-1_2/")
         self.assertEqual(l["zone"], "El Raval")
+
+
+class TestHousingAnywhere(unittest.TestCase):
+    def test_se_oculta(self):
+        from sources.fotocasa import parse_item
+        from quality import classify
+        it = dict(TestFotocasa.ITEM, clientAlias="HOUSINGANYWHERE")
+        l = classify(parse_item(it))
+        self.assertEqual(l["hidden_reason"], "short_term")
+        l2 = classify({"zone": "Gràcia", "title": "Piso", "snippet": "disponible a traves de HousingAnywhere", "price": 1500.0,
+                       "url": "https://x/1", "source": "pisos.com", "is_short_term": False})
+        self.assertEqual(l2["hidden_reason"], "short_term")

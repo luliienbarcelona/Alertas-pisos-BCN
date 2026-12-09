@@ -75,7 +75,8 @@ def parse_item(item):
     m2, rooms = _feature(item, "surface"), _feature(item, "rooms")
     desc = re.sub(r"\s+", " ", item.get("description") or "").strip()
     kind = "Piso" if str(item.get("buildingType")) == "Flat" else str(item.get("buildingType") or "Vivienda")
-    temporal = bool(item.get("isTemporaryRental")) or "IS_TEMPORARY" in (item.get("dynamicFeatures") or [])
+    midterm = "housinganywhere" in str(item.get("clientAlias") or "").lower().replace(" ", "")
+    temporal = midterm or bool(item.get("isTemporaryRental")) or "IS_TEMPORARY" in (item.get("dynamicFeatures") or [])
     title = f"{kind} en {neighborhood or 'Barcelona'}" + (f" {int(m2)} m²" if m2 else "") + (f" {rooms} hab." if rooms else "")
     if temporal:
         title += " (alquiler de temporada)"

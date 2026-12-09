@@ -206,7 +206,7 @@ def classify(listing: dict) -> dict:
 
     reason = None
     price = listing.get("price")
-    if listing.get("is_short_term"):
+    if listing.get("is_short_term") or "housinganywhere" in _text_of(listing).replace(" ", ""):
         reason = "short_term"
     elif listing["is_non_housing"]:
         reason = "non_housing"

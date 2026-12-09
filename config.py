@@ -14,6 +14,8 @@ EXCLUDE_KEYWORDS = [
     "short-term", "short term", "temporal", "temporada",
     "per night", "por noche", "vacacional", "turístico", "turistico",
     "leisure", "holiday", "vacation",
+    # plataformas de alquiler de pocos meses (estudiantes/expats), no larga estancia
+    "housinganywhere", "housing anywhere",
     # catalan
     "turístic", "turistic", "per nit", "vacances", "estada curta", "curta durada",
 ]
