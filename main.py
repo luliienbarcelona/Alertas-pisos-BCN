@@ -13,7 +13,7 @@ import health
 import pipeline
 from notify import send_telegram_message
 from sources import (
-    loca_barcelona, fotocasa, finques_march, finques_bou, aproperties,
+    loca_barcelona, fotocasa, pisoscom, finques_march, finques_bou, aproperties,
     finques_grau, selekta, shbarcelona, finques_teixidor, monapart,
 )
 
@@ -83,6 +83,8 @@ def main(include_fotocasa: bool = False):
     if include_fotocasa:
         print("Scrapeando Fotocasa...")
         run_citywide(fotocasa.scrape_all_zones, "Fotocasa", all_listings, health_state, health_alerts)
+        print("Scrapeando pisos.com...")
+        run_citywide(pisoscom.scrape_all_zones, "pisos.com", all_listings, health_state, health_alerts)
 
     print(f"\nTotal de anuncios crudos encontrados: {len(all_listings)}")
 

@@ -221,3 +221,15 @@ class TestActualizarConocidos(unittest.TestCase):
             ingest([dict(base, m2=70.0, beds=2)], st)
             r = st.data["listings"]["https://agencia.com/p9"]
             self.assertEqual((r["m2"], r["beds"]), (70.0, 2))
+
+
+class TestPisosCom(unittest.TestCase):
+    def test_parse_card(self):
+        from bs4 import BeautifulSoup
+        from sources.pisoscom import parse_card
+        html = ('<div class="ad-preview" data-lnk-href="/alquilar/piso-el_raval08001-1_2/"><a class="ad-preview__title">Piso en El Raval</a>'
+                '<span>1.250 €</span><span>2 habs.</span><span>55 m²</span></div>')
+        l = parse_card(BeautifulSoup(html, "html.parser").div)
+        self.assertEqual((l["price"], l["m2"], l["beds"]), (1250.0, 55.0, 2))
+        self.assertEqual(l["url"], "https://www.pisos.com/alquilar/piso-el_raval08001-1_2/")
+        self.assertEqual(l["zone"], "El Raval")
