@@ -39,7 +39,7 @@ def main():
             if kind == "text":
                 print(f"- {who}: {v.get('message')}")
                 continue
-            print(f"- {who} | filtros: {u.get('filters')}\n    {v.get('message')}\n    {fmt(listings.get(v.get('message')))}")
+            print(f"- {str(v.get('created_at'))[:16]} {who} | filtros: {u.get('filters')}\n    {v.get('message')}\n    {fmt(listings.get(v.get('message')))}")
 
 
 def filtros_por_persona(db):
