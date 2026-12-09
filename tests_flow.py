@@ -633,3 +633,16 @@ class TestFotoPrincipal(unittest.TestCase):
         t = Telegram("T", session=S())
         self.assertEqual(t.send(1, "hola", photo_url="https://x/y.jpg", buttons=[[("a", "b")]]), "ok")
         self.assertEqual(calls, ["sendPhoto", "sendMessage"])
+
+
+class TestControlSemanal(unittest.TestCase):
+    def test_arma_el_mensaje(self):
+        import collections, weekly_agencies as w
+        reg = [{"name": "aProperties", "domain": "aproperties.es", "active": True},
+               {"name": "Lucas Fox", "domain": "lucasfox.es", "active": False}]
+        cnt = collections.Counter({"aProperties Real Estate": 11, "Dils Lucas Fox": 3, "Nueva & Co <b>": 4, "HOUSINGANYWHERE": 100})
+        txt = w.build(cnt, 118, reg)
+        self.assertIn("Dils Lucas Fox: 3", txt)
+        self.assertIn("Nueva &amp; Co &lt;b&gt;: 4", txt)
+        self.assertNotIn("HOUSING", txt)
+        self.assertIn("1 inmobiliarias, 11 anuncios", txt)
