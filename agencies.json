@@ -2324,5 +2324,23 @@
     "max_new_per_run": 40,
     "url_must_contain": "barcelona",
     "skip_lang_variants": true
+  },
+  {
+    "name": "Max Ricart",
+    "domain": "maxricart.com",
+    "rental_url": "https://www.maxricart.com/casas-y-pisos-de-lujo-en-alquiler-barcelona/1",
+    "source_type": "agency",
+    "scraper_type": "generic",
+    "module": null,
+    "href_pattern": "/propiedades/alquiler/[^\"']+/\\d+",
+    "domain_prefix": "https://www.maxricart.com",
+    "max_pages": 2,
+    "page_template": "https://www.maxricart.com/casas-y-pisos-de-lujo-en-alquiler-barcelona/{page}",
+    "tier": 2,
+    "active": true,
+    "last_scrape": null,
+    "last_new_listing": null,
+    "failure_count": 0,
+    "notes": "Sumada 2026-12-09: lujo, HTML normal, fichas /propiedades/alquiler/<slug>/<id>. Mezcla oficinas y villas: lo filtra quality."
   }
 ]
