@@ -13,7 +13,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
-from sources.fotocasa import _zone_of
+from sources.fotocasa import _zone_of, barrio_in_text
 from sources.zone_match import match_zone
 
 BASE = "https://www.pisos.com"
@@ -42,9 +42,11 @@ def parse_card(card):
     price = float(pm.group(1).replace(".", ""))
     mm, rm = _M2.search(text), _ROOMS.search(text)
     tail = re.split(r"\ben\b", title, maxsplit=1, flags=re.I)[-1].strip()
-    zone = _zone_of(tail, "") if tail else (match_zone(text) or "Barcelona")
-    if zone == tail and not match_zone(tail):
-        zone = match_zone(text) or zone
+    zone = barrio_in_text(tail)
+    if not zone:
+        zone = _zone_of(tail, "") if tail else (match_zone(text) or "Barcelona")
+        if zone == tail and not match_zone(tail):
+            zone = match_zone(text) or zone
     return {
         "zone": zone,
         "title": text[:300],

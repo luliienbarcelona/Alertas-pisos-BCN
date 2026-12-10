@@ -26,6 +26,18 @@ from sources.zone_match import match_zone
 _OFFICIAL = {normalize(b["name"]): b["name"] for b in BARRIOS}
 
 
+def barrio_in_text(text):
+    """Barrio oficial (el mas largo) que aparece como palabra en el texto, o None. Sirve para portales que
+    escriben 'Sants-Montjuic Hostafrancs' y el matcher de texto se queda con el distrito."""
+    t = " " + re.sub(r"[^a-z0-9]+", " ", __import__("unicodedata").normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()) + " "
+    best = None
+    for b in BARRIOS:
+        n = " " + re.sub(r"[^a-z0-9]+", " ", __import__("unicodedata").normalize("NFKD", b["name"]).encode("ascii", "ignore").decode().lower()) + " "
+        if n in t and (best is None or len(n) > len(best[0])):
+            best = (n, b["name"])
+    return best[1] if best else None
+
+
 def _zone_of(neighborhood, district):
     """Fotocasa trae el barrio como campo propio: primero nombre exacto (sirve para barrios con nombre comun como Porta), despues el matcher de texto."""
     exact = _OFFICIAL.get(normalize(neighborhood))

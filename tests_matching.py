@@ -246,3 +246,12 @@ class TestHousingAnywhere(unittest.TestCase):
         l2 = classify({"zone": "Gràcia", "title": "Piso", "snippet": "disponible a traves de HousingAnywhere", "price": 1500.0,
                        "url": "https://x/1", "source": "pisos.com", "is_short_term": False})
         self.assertEqual(l2["hidden_reason"], "short_term")
+
+
+class TestPisosComBarrio(unittest.TestCase):
+    def test_hostafrancs_no_cae_al_distrito(self):
+        from bs4 import BeautifulSoup
+        from sources.pisoscom import parse_card
+        html = ('<div class="ad-preview" data-lnk-href="/alquilar/piso-sants_montjuic_hostafrancs-1_2/"><a class="ad-preview__title">'
+                'Piso en Sants-Montjuic Hostafrancs (Distrito Sants-Montjuïc)</a><span>708 €</span><span>2 habs.</span><span>40 m²</span></div>')
+        self.assertEqual(parse_card(BeautifulSoup(html, "html.parser").div)["zone"], "Hostafrancs")
