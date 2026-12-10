@@ -70,6 +70,15 @@ def build(d):
     if down:
         who = Counter(by_id.get(f["user_id"], {}).get("name") or f"#{f['user_id']}" for f in fb if f["kind"] == "vote_down")
         lines.append(f"   👎 de: {_top(who)}")
+        from telegram_link import REASONS
+        rs = Counter(REASONS.get((f.get("message") or "").split("|")[0], ("", "?"))[1] for f in fb if f["kind"] == "vote_reason")
+        if rs:
+            lines.append(f"   Motivos: {_top(rs, 6)}")
+        for f in fb:
+            parts = (f.get("message") or "").split("|", 2)
+            if f["kind"] == "vote_reason" and parts[0] == "o" and len(parts) == 3 and parts[2].strip():
+                n = by_id.get(f["user_id"], {}).get("name") or f"#{f['user_id']}"
+                lines.append(f"   «{html.escape(parts[2][:200])}» ({html.escape(n)}, otro motivo)")
     for f in texts[:5]:
         n = by_id.get(f["user_id"], {}).get("name") or f"#{f['user_id']}"
         lines.append(f"   «{html.escape((f.get('message') or '')[:200])}» ({html.escape(n)})")

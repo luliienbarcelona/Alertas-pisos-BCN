@@ -42,6 +42,18 @@ def main():
             print(f"- {str(v.get('created_at'))[:16]} {who} | filtros: {u.get('filters')}\n    {v.get('message')}\n    {fmt(listings.get(v.get('message')))}")
 
 
+def motivos(db):
+    from telegram_link import REASONS
+    rows = db._req("GET", "feedback", {"select": "user_id,message,created_at", "kind": "eq.vote_reason", "order": "id.asc"})
+    users = {u["id"]: u for u in db._req("GET", "users", {"select": "id,name"})}
+    print(f"\n===== MOTIVOS DE 👎 ({len(rows)}) =====")
+    from collections import Counter
+    print(dict(Counter(REASONS.get((r.get("message") or "").split("|")[0], ("", "?"))[1] for r in rows)))
+    for r in rows:
+        p = (r.get("message") or "").split("|", 2)
+        print(f"- {str(r.get('created_at'))[:16]} {users.get(r['user_id'], {}).get('name')} | {REASONS.get(p[0], ('', p[0]))[1]} | {p[1] if len(p) > 1 else ''} | {p[2] if len(p) > 2 else ''}")
+
+
 def filtros_por_persona(db):
     """Para cada cuenta: sus filtros y cuantos pisos activos encajan hoy (explica backlogs vacios)."""
     from matching import matches
@@ -56,4 +68,6 @@ def filtros_por_persona(db):
 
 if __name__ == "__main__":
     main()
-    filtros_por_persona(SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"]))
+    _db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+    motivos(_db)
+    filtros_por_persona(_db)

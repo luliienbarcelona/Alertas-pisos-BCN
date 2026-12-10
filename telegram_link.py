@@ -112,6 +112,8 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     if cb:
         if (cb.get("data") or "").startswith("inv:"):
             return handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite)
+        if (cb.get("data") or "").startswith("r:"):
+            return handle_reason(db, tg, cb)
         return handle_vote(db, tg, cb)
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
@@ -269,8 +271,13 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                 return
             reply(do_invite(db, w, tag.strip() or None, landing_url, send_invite))
     elif me and not text.startswith("/"):  # texto libre de una persona vinculada = feedback
-        save_feedback(db, tg, me, text, admin_chat_id)
-        reply("¡Gracias! Me llegó tu mensaje. 🙌")
+        wait_link = take_reason_wait(db, me)
+        if wait_link is not None:     # venia de elegir "Otro" en el motivo de un 👎
+            db.add_feedback(me["id"], "vote_reason", message=f"o|{wait_link}|{text[:500]}")
+            reply("¡Gracias por contarme! Lo tengo en cuenta. 🙌")
+        else:
+            save_feedback(db, tg, me, text, admin_chat_id)
+            reply("¡Gracias! Me llegó tu mensaje. 🙌")
     else:
         reply("No entendí. " + HELP)
 
@@ -425,6 +432,68 @@ def nudge_filters(db, tg, user, chat_id):
                          "m², habitaciones) escribiendo /filtros. Así te mando solo lo que te sirve.")
 
 
+# Motivos del 👎 (codigo -> texto del boton, texto corto para reportes). El codigo viaja en callback_data "r:<codigo>:<evento>".
+REASONS = {
+    "z": ("📍 Está fuera de mi zona", "fuera de zona"),
+    "p": ("💰 El precio no me cierra", "precio"),
+    "t": ("📐 Tamaño o habitaciones no coinciden", "tamaño/habitaciones"),
+    "n": ("🚫 No es un alquiler normal (habitación, temporada, local...)", "no es alquiler normal"),
+    "d": ("🔁 Ya lo había visto", "repetido"),
+    "g": ("👎 No me gusta (fotos, estado, estilo)", "no me gusta"),
+    "o": ("✍️ Otro (te escribo)", "otro"),
+}
+REASON_WAIT_MIN = 20
+
+
+def ask_reason(tg, chat_id, link, event_id):
+    """Despues de un 👎: pregunta el motivo con botones (opcional). El link va en el texto para saber de que piso es."""
+    rows = [[(label, f"r:{code}:{event_id}")] for code, (label, _) in REASONS.items()]
+    rows.append([("Omitir", f"r:x:{event_id}")])
+    tg.send(chat_id, "¿Qué pasó con este piso? Elegí lo que mejor lo explique, así lo voy mejorando:\n" + (link or ""),
+            preview=False, buttons=rows)
+
+
+def handle_reason(db, tg, cb):
+    """Botones de motivo del 👎. 'otro' deja esperando el proximo mensaje de texto como motivo."""
+    m = re.fullmatch(r"r:([a-z]):(\d{1,18})", cb.get("data") or "")
+    msg = cb.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    me = db.user_by_chat(chat_id) if chat_id is not None and m else None
+    code = m.group(1) if m else None
+    if not me or (code not in REASONS and code != "x"):
+        tg.answer_callback(cb.get("id"), "")
+        return
+    link = re.search(r"https?://\S+", msg.get("text") or "")
+    link = link.group(0) if link else ""
+    edit = getattr(tg, "edit_buttons", None)
+    if code == "x":
+        if edit and msg.get("message_id") is not None:
+            edit(chat_id, msg["message_id"], [])
+        tg.answer_callback(cb.get("id"), "")
+        return
+    db.add_feedback(me["id"], "vote_reason", message=f"{code}|{link}", event_id=int(m.group(2)))
+    if edit and msg.get("message_id") is not None:
+        edit(chat_id, msg["message_id"], [[("✅ " + REASONS[code][0], "r:done:0")]])
+    if code == "o":
+        db.kv_set(f"reason_wait_{me['id']}", f"{int(time.time())}|{link}")
+        tg.send(chat_id, "Dale, escribime en un mensaje qué pasó con este piso. ✍️", preview=False)
+    tg.answer_callback(cb.get("id"), "¡Gracias! Lo tengo en cuenta. 🙌")
+
+
+def take_reason_wait(db, user):
+    """Link del piso si esta persona dijo 'Otro' hace poco y falta su texto; lo consume."""
+    raw = db.kv_get(f"reason_wait_{user['id']}")
+    if not raw:
+        return None
+    db.kv_set(f"reason_wait_{user['id']}", "")
+    ts, _, link = str(raw).partition("|")
+    try:
+        fresh = time.time() - int(ts) <= REASON_WAIT_MIN * 60
+    except ValueError:
+        fresh = False
+    return link if fresh else None
+
+
 def handle_vote(db, tg, cb):
     """Botones 👍/👎 de los avisos: callback_data = v:up:<id evento> o v:dn:<id evento>."""
     m = re.fullmatch(r"v:(up|dn):(\d{1,18})", cb.get("data") or "")
@@ -445,6 +514,8 @@ def handle_vote(db, tg, cb):
                 ("✅ 👍 Útil" if up else "👍 Útil", f"v:up:{m.group(2)}"),
                 ("👎 No me sirve" if up else "✅ 👎 No me sirve", f"v:dn:{m.group(2)}")]])
     if me and not up:
+        if hasattr(tg, "send"):
+            ask_reason(tg, chat_id, link, m.group(2))
         nudge_filters(db, tg, me, chat_id)
     tg.answer_callback(cb.get("id"), "¡Gracias por tu voto! Podés cambiarlo cuando quieras." if me else "")
 

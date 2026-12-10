@@ -501,7 +501,10 @@ class TestSugerirFiltros(unittest.TestCase):
         class T:
             def __init__(s): s.sent = []
             def answer_callback(s, *a, **k): pass
-            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+            def send(s, chat, text, **k):
+                if not text.startswith("¿Qué pasó"):   # la pregunta del motivo no cuenta
+                    s.sent.append(text)
+                return "ok"
         db = MemoryDB(); u = db.add_user(filters={}); db.link_user(u["id"], 9, 0); t = T()
         def vota(kind, n):
             handle_vote(db, t, {"id": "1", "data": f"v:{kind}:{n}", "message": {"chat": {"id": 9}, "text": f"Piso\nhttps://x.com/p{n}"}})
@@ -646,3 +649,50 @@ class TestControlSemanal(unittest.TestCase):
         self.assertIn("Nueva &amp; Co &lt;b&gt;: 4", txt)
         self.assertNotIn("HOUSING", txt)
         self.assertIn("1 inmobiliarias, 11 anuncios", txt)
+
+
+class TestMotivoDelPulgarAbajo(unittest.TestCase):
+    def _setup(self):
+        from db import MemoryDB
+        class T:
+            def __init__(s): s.sent, s.edits = [], []
+            def send(s, chat, text, preview=False, buttons=None, **k): s.sent.append((text, buttons)); return "ok"
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, chat, mid, buttons): s.edits.append(buttons)
+        db = MemoryDB(); u = db.add_user(filters={}); db.link_user(u["id"], 9, 0)
+        return db, T(), u
+
+    def test_pregunta_el_motivo_y_lo_guarda(self):
+        from telegram_link import handle_update
+        db, t, u = self._setup()
+        msg = {"chat": {"id": 9}, "message_id": 5, "text": "Piso\nhttps://x.com/p1"}
+        handle_update(db, t, {"callback_query": {"id": "1", "data": "v:dn:3", "message": msg}}, "1", "https://l/")
+        text, buttons = t.sent[0]
+        self.assertIn("https://x.com/p1", text)
+        self.assertEqual(len(buttons), 8)                      # 7 motivos + Omitir
+        self.assertEqual(buttons[0][0][1], "r:z:3")
+        q = {"chat": {"id": 9}, "message_id": 6, "text": text}
+        handle_update(db, t, {"callback_query": {"id": "2", "data": "r:z:3", "message": q}}, "1", "https://l/")
+        self.assertEqual(db.feedback[-1]["kind"], "vote_reason")
+        self.assertEqual(db.feedback[-1]["message"], "z|https://x.com/p1")
+        self.assertIn("✅", t.edits[-1][0][0][0])
+
+    def test_otro_espera_el_texto(self):
+        from telegram_link import handle_update
+        db, t, u = self._setup()
+        q = {"chat": {"id": 9}, "message_id": 6, "text": "¿Qué pasó?\nhttps://x.com/p2"}
+        handle_update(db, t, {"callback_query": {"id": "2", "data": "r:o:0", "message": q}}, "1", "https://l/")
+        handle_update(db, t, {"message": {"chat": {"id": 9}, "text": "Es un sótano sin luz"}}, "1", "https://l/")
+        self.assertEqual(db.feedback[-1]["message"], "o|https://x.com/p2|Es un sótano sin luz")
+        n = len(db.feedback)
+        handle_update(db, t, {"message": {"chat": {"id": 9}, "text": "otro mensaje cualquiera"}}, "1", "https://l/")
+        self.assertEqual(db.feedback[-1]["kind"], "text")      # ya no esperaba motivo
+        self.assertEqual(len(db.feedback), n + 1)
+
+    def test_omitir_no_guarda_nada(self):
+        from telegram_link import handle_update
+        db, t, u = self._setup()
+        q = {"chat": {"id": 9}, "message_id": 6, "text": "x https://x.com/p3"}
+        handle_update(db, t, {"callback_query": {"id": "2", "data": "r:x:0", "message": q}}, "1", "https://l/")
+        self.assertEqual(db.feedback, [])
+        self.assertEqual(t.edits[-1], [])
