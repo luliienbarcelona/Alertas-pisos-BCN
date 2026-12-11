@@ -449,7 +449,8 @@ def ask_reason(tg, chat_id, link, event_id):
     """Despues de un 👎: pregunta el motivo con botones (opcional). El link va en el texto para saber de que piso es."""
     rows = [[(label, f"r:{code}:{event_id}")] for code, (label, _) in REASONS.items()]
     rows.append([("Omitir", f"r:x:{event_id}")])
-    tg.send(chat_id, "¿Qué pasó con este piso? Elegí lo que mejor lo explique, así lo voy mejorando:\n" + (link or ""),
+    tg.send(chat_id, "¿Qué pasó con este piso? Elegí lo que mejor lo explique, así lo voy mejorando. "
+            "(Ojo: el 👎 no oculta pisos parecidos, para cambiar lo que te llega usá /filtros.)\n" + (link or ""),
             preview=False, buttons=rows)
 
 
