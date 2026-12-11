@@ -255,3 +255,17 @@ class TestPisosComBarrio(unittest.TestCase):
         html = ('<div class="ad-preview" data-lnk-href="/alquilar/piso-sants_montjuic_hostafrancs-1_2/"><a class="ad-preview__title">'
                 'Piso en Sants-Montjuic Hostafrancs (Distrito Sants-Montjuïc)</a><span>708 €</span><span>2 habs.</span><span>40 m²</span></div>')
         self.assertEqual(parse_card(BeautifulSoup(html, "html.parser").div)["zone"], "Hostafrancs")
+
+
+class TestGemelos(unittest.TestCase):
+    def test_gemelos_con_barrio_distinto_y_tolerancia(self):
+        from twins import is_twin
+        a = {"source": "Fotocasa", "barrio": "El Guinardó", "price": 1337.0, "m2": 72.0, "beds": 2}
+        b = {"source": "pisos.com", "barrio": "Horta-Guinardó", "price": 1337.0, "m2": 72.0, "beds": None}
+        self.assertTrue(is_twin(a, b)); self.assertTrue(is_twin(b, a))
+        self.assertTrue(is_twin(a, dict(b, price=1330.0, m2=73.0)))          # redondeos de cada portal
+        self.assertFalse(is_twin(a, dict(b, price=1500.0)))                  # otro precio: otro piso
+        self.assertFalse(is_twin(a, dict(b, barrio="El Raval")))             # otro distrito
+        self.assertFalse(is_twin(a, dict(a)))                                # misma fuente: no es gemelo
+        self.assertFalse(is_twin(a, dict(b, m2=None)))                       # sin m2 no se puede asegurar
+        self.assertFalse(is_twin(dict(a, barrio="El Guinardó"), dict(b, barrio="El Carmel", beds=2)))  # dos barrios distintos

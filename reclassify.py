@@ -15,7 +15,7 @@ def main():
     db = SupabaseDB(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     rows, start = [], 0
     while True:
-        page = db._req("GET", "listings", {"select": "key,source,url,title,zone,price,m2,beds,hidden_reason",
+        page = db._req("GET", "listings", {"select": "key,source,url,title,zone,barrio,price,m2,beds,hidden_reason,first_seen_at",
                                            "order": "key", "limit": "1000", "offset": str(start)})
         rows += page
         if len(page) < 1000:
@@ -39,7 +39,18 @@ def main():
         if new != old:
             db._req("PATCH", "listings", {"key": f"eq.{r['key']}"}, {"hidden_reason": new}, prefer="return=minimal")
             changes[f"{old} -> {new}"] += 1
+            r["hidden_reason"] = new
             print(f"  {old} -> {new} | {r.get('source')} | {(r.get('title') or '')[:60]} | {r.get('url')}")
+    # gemelos: el mismo piso publicado por dos fuentes. Se queda el que se vio primero y el otro se oculta.
+    from twins import is_twin
+    keep = []
+    for r in sorted((x for x in rows if not x.get("hidden_reason")), key=lambda x: x.get("first_seen_at") or ""):
+        if any(is_twin(r, k) for k in keep):
+            db._req("PATCH", "listings", {"key": f"eq.{r['key']}"}, {"hidden_reason": "duplicate"}, prefer="return=minimal")
+            changes["None -> duplicate"] += 1
+            print(f"  gemelo oculto | {r.get('source')} | {r.get('price')} € {r.get('m2')} m2 | {r.get('url')}")
+        else:
+            keep.append(r)
     print(f"\n[reclasificar] revisados: {len(rows)} | cambiados: {sum(changes.values())} | detalle: {dict(changes)}")
 
 
