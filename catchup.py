@@ -5,8 +5,8 @@ pasada), encajan con TODOS los filtros de una persona y nunca se los mandamos. P
 (fuente nueva, portales) o con lo que no entro en los 20 del primer resumen.
 
 Se registra por persona lo que ya recibio (kv "vistos_<id>": hashes cortos de links). La primera vez se arma con
-lo que se sabe: lo que voto, lo que le llego como aviso desde que conecto Telegram y los 20 mas nuevos que ya
-estaban al conectar. Se manda de a poco: maximo 5 por vuelta y 10 por dia, entre las 9 y las 21 h de Barcelona.
+lo que se sabe: lo que voto, lo que le llego como aviso desde que conecto Telegram y todo lo que ya estaba publicado
+al conectar y le encajaba (el primer resumen mostro 20: por las dudas no se repite ninguno). Se manda de a poco: maximo 5 por vuelta y 10 por dia, entre las 9 y las 21 h de Barcelona.
 """
 import hashlib
 from datetime import datetime, timedelta, timezone
@@ -19,7 +19,6 @@ MAX_POR_VUELTA = 5
 MAX_POR_DIA = 10
 HORAS = range(9, 21)
 MIN_EDAD = timedelta(hours=24)
-BACKLOG_INICIAL = 20
 TOPE_REGISTRO = 4000
 
 
@@ -55,7 +54,7 @@ def sembrar(db, user, activos):
         urls += db.delivered_urls_since(linked)
         mine = [l for l in activos if l.get("first_seen_at") and _ts(l["first_seen_at"]) <= _ts(linked)
                 and matches(user.get("filters"), l, "new")]
-        urls += [l["url"] for l in mine[:BACKLOG_INICIAL]]
+        urls += [l["url"] for l in mine]     # todo lo que ya estaba al conectar: pudo llegar en el primer resumen
     marcar(db, user["id"], urls)
     if db.kv_get(f"vistos_{user['id']}") is None:
         db.kv_set(f"vistos_{user['id']}", "-")

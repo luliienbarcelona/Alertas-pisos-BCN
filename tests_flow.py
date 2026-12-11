@@ -748,3 +748,20 @@ class TestPisosDeRezago(unittest.TestCase):
         self.assertEqual(n2, 1)                                        # quedaba 1 (de 6 posibles, 5 ya mandados)
         self.assertEqual(catchup.enviar_rezago(db, t, db.users_basic(), now=now), 0)   # no repite
         self.assertEqual(catchup.enviar_rezago(db, T(), db.users_basic(), now=now.replace(hour=1)), 0)  # de noche no
+
+
+class TestRezagoNoRepiteElResumenInicial(unittest.TestCase):
+    def test_lo_que_ya_estaba_al_conectar_no_se_manda(self):
+        from datetime import datetime, timedelta, timezone
+        from db import MemoryDB
+        import catchup
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+        db = MemoryDB(); t = T()
+        u = db.add_user(status="active", telegram_chat_id=7, filters={}, linked_at=(now - timedelta(days=2)).isoformat())
+        mk = lambda i, h: dict(L(url=f"https://a/{i}"), first_seen_at=(now - timedelta(hours=h)).isoformat(), last_seen_at=now.isoformat())
+        db.listings = [mk(1, 100), mk(2, 90), mk(3, 30)]   # 1 y 2 estaban al conectar (hace 48 h); 3 llego despues y quedo en silencio
+        catchup.enviar_rezago(db, t, db.users_basic(), now=now)
+        self.assertEqual(len(t.sent), 1); self.assertIn("a/3", t.sent[0])

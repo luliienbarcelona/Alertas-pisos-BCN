@@ -102,8 +102,7 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
         if res == "blocked":
             break
         sent += 1
-        if catchup.vistos(db, user["id"]) is not None:
-            catchup.marcar(db, user["id"], [l.get("url")])
+        catchup.marcar(db, user["id"], [l.get("url")])   # queda registrado que ya lo vio
         sleep(0.1)
     db.bump_sent(user["id"], "backlog_sent", sent)
     return sent
