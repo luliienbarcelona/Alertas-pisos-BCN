@@ -349,6 +349,52 @@ def housekeeping(db, tg, admin_chat, landing_url, send_invite, now=None):
     return len(paused), invited
 
 
+_RELAX = (("max_price", None, "subir el precio máximo o sacarlo"), ("min_m2", None, "bajar los m² mínimos o sacarlos"),
+          ("min_beds", None, "bajar las habitaciones mínimas"), ("barrios", [], "sumar más barrios"),
+          ("districts", [], "sumar más distritos"))
+
+
+def filters_changed_notice(db, tg, users, activos=None):
+    """Si una persona cambio sus filtros (los edita en la web), le cuenta cuantos pisos publicados le encajan hoy
+    y, si son muy pocos, que filtro conviene aflojar. La primera vez solo guarda como estaba (no avisa a nadie)."""
+    import json
+    sent = 0
+    for u in users:
+        if u.get("is_test") or u.get("telegram_chat_id") is None or u.get("status") != "active":
+            continue
+        f = u.get("filters") or {}
+        sig = json.dumps(f, sort_keys=True, ensure_ascii=False)
+        key = f"filtros_vistos_{u['id']}"
+        before = db.kv_get(key)
+        if before == sig:
+            continue
+        db.kv_set(key, sig)
+        if not before:      # primera vez que lo veo: es la base, no un cambio
+            continue
+        if activos is None:
+            activos = db.active_listings()
+        n = sum(1 for l in activos if matches(f, l, "new"))
+        if n >= 4:
+            text = f"✅ Actualicé tus filtros. Hoy hay {n} pisos publicados que encajan con lo que pediste; te voy avisando de los nuevos."
+        else:
+            best = None
+            for k, empty, hint in _RELAX:
+                if f.get(k) in (None, [], ""):
+                    continue
+                alt = {**f, k: empty}
+                m = sum(1 for l in activos if matches(alt, l, "new"))
+                if best is None or m > best[0]:
+                    best = (m, hint)
+            text = (f"✅ Actualicé tus filtros. Hoy hay {n} piso{'s' if n != 1 else ''} publicado{'s' if n != 1 else ''} que "
+                    f"encaja{'n' if n != 1 else ''}. Con filtros tan ajustados te van a llegar pocos avisos.")
+            if best and best[0] > n:
+                text += f" Lo que más suma: {best[1]} (con eso hoy serían {best[0]})."
+            text += " Podés cambiarlos con /filtros."
+        tg.send(u["telegram_chat_id"], text, preview=False)
+        sent += 1
+    return sent
+
+
 def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=300):
     if time.monotonic() - _housekeeping_last[0] < every:
         return 0, 0
@@ -357,6 +403,10 @@ def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=3
         if admin_chat and hasattr(db, "_req"):
             from daily_summary import send_daily
             send_daily(db, tg, admin_chat)
+        try:
+            filters_changed_notice(db, tg, db.users_basic())
+        except Exception as e:
+            print(f"[link] aviso de filtros fallo: {type(e).__name__}: {e}")
         return housekeeping(db, tg, admin_chat, landing_url, send_invite)
     except Exception as e:
         print(f"[link] housekeeping fallo: {type(e).__name__}: {e}")

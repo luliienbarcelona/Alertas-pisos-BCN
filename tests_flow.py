@@ -696,3 +696,26 @@ class TestMotivoDelPulgarAbajo(unittest.TestCase):
         handle_update(db, t, {"callback_query": {"id": "2", "data": "r:x:0", "message": q}}, "1", "https://l/")
         self.assertEqual(db.feedback, [])
         self.assertEqual(t.edits[-1], [])
+
+
+class TestAvisoCambioDeFiltros(unittest.TestCase):
+    def test_avisa_cuantos_encajan_y_que_aflojar(self):
+        from db import MemoryDB
+        from telegram_link import filters_changed_notice
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        db = MemoryDB(); t = T()
+        u = db.add_user(status="active", telegram_chat_id=7, filters={"max_price": 2000})
+        activos = [dict(L(url=f"https://a/{i}", price=1500 + i * 100)) for i in range(6)]
+        filters_changed_notice(db, t, db.users_basic(), activos)
+        self.assertEqual(t.sent, [])                          # primera vez: solo toma la base
+        db.users[u["id"]]["filters"] = {"max_price": 1600}
+        filters_changed_notice(db, t, db.users_basic(), activos)
+        self.assertEqual(len(t.sent), 1)
+        self.assertIn("2 pisos", t.sent[0]); self.assertIn("precio máximo", t.sent[0]); self.assertIn("serían 6", t.sent[0])
+        filters_changed_notice(db, t, db.users_basic(), activos)
+        self.assertEqual(len(t.sent), 1)                      # sin cambios: no repite
+        db.users[u["id"]]["filters"] = {"max_price": 3000}
+        filters_changed_notice(db, t, db.users_basic(), activos)
+        self.assertIn("6 pisos", t.sent[-1])

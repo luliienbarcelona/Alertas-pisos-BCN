@@ -80,7 +80,7 @@ class SupabaseDB:
                   {"cursor_event_id": back_to})
 
     def users_basic(self):
-        return self._req("GET", "users", {"select": "id,name,status,is_test,telegram_chat_id,created_at"})
+        return self._req("GET", "users", {"select": "id,name,status,is_test,telegram_chat_id,created_at,filters"})
 
     def set_status(self, user_id, status):
         self._req("PATCH", "users", {"id": f"eq.{user_id}"}, {"status": status})
