@@ -12,6 +12,7 @@ job lo reintenta. Si la persona bloqueo el bot, se la pausa.
 """
 import time
 
+import catchup
 import photos
 from matching import matches
 from notify import format_listing_message
@@ -45,6 +46,11 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
             res = tg.send(u["telegram_chat_id"], text, buttons=buttons,
                           preview_url=e["listing"].get("url"), **kw)
             if res == "ok":
+                try:
+                    if catchup.vistos(db, u["id"]) is not None:
+                        catchup.marcar(db, u["id"], [e["listing"].get("url")])
+                except Exception as ex:
+                    print(f"[notify] no pude registrar el aviso: {type(ex).__name__}")
                 stats["enviados"] += 1
                 sent_here += 1
                 sleep(0.05)

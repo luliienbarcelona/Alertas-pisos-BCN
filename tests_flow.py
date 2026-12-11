@@ -719,3 +719,32 @@ class TestAvisoCambioDeFiltros(unittest.TestCase):
         db.users[u["id"]]["filters"] = {"max_price": 3000}
         filters_changed_notice(db, t, db.users_basic(), activos)
         self.assertIn("6 pisos", t.sent[-1])
+
+
+class TestPisosDeRezago(unittest.TestCase):
+    def test_manda_los_viejos_que_encajan_y_nunca_vio(self):
+        from datetime import datetime, timedelta, timezone
+        from db import MemoryDB
+        import catchup
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+        now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)      # 13 h en Barcelona
+        db = MemoryDB(); t = T()
+        u = db.add_user(status="active", telegram_chat_id=7, filters={"max_price": 2000},
+                        linked_at=(now - timedelta(days=10)).isoformat())
+        def piso(i, horas, **k):
+            return dict(L(url=f"https://a/{i}", price=1500), first_seen_at=(now - timedelta(hours=horas)).isoformat(),
+                        last_seen_at=now.isoformat(), **k)
+        db.listings = [piso(1, 48), piso(2, 30), piso(3, 5), piso(4, 60, price=3000), piso(5, 100), piso(6, 90),
+                       piso(7, 80), piso(8, 70), piso(9, 65)]
+        db.add_event(piso(5, 100), silent=False)                       # a este ya le llego como aviso: no se repite
+        n = catchup.enviar_rezago(db, t, db.users_basic(), now=now)
+        self.assertEqual(n, 5)                                         # tope por vuelta
+        enviados = " ".join(t.sent)
+        self.assertNotIn("a/3", enviados); self.assertNotIn("a/4", enviados)   # muy nuevo (<24 h) / fuera de filtros
+        self.assertNotIn("a/5", enviados)
+        n2 = catchup.enviar_rezago(db, t, db.users_basic(), now=now)
+        self.assertEqual(n2, 1)                                        # quedaba 1 (de 6 posibles, 5 ya mandados)
+        self.assertEqual(catchup.enviar_rezago(db, t, db.users_basic(), now=now), 0)   # no repite
+        self.assertEqual(catchup.enviar_rezago(db, T(), db.users_basic(), now=now.replace(hour=1)), 0)  # de noche no

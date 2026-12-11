@@ -80,7 +80,7 @@ class SupabaseDB:
                   {"cursor_event_id": back_to})
 
     def users_basic(self):
-        return self._req("GET", "users", {"select": "id,name,status,is_test,telegram_chat_id,created_at,filters"})
+        return self._req("GET", "users", {"select": "id,name,status,is_test,telegram_chat_id,created_at,filters,linked_at"})
 
     def set_status(self, user_id, status):
         self._req("PATCH", "users", {"id": f"eq.{user_id}"}, {"status": status})
@@ -96,6 +96,12 @@ class SupabaseDB:
         rows = self._req("GET", "listings", {"select": "*", "hidden_reason": "is.null",
                                              "order": "first_seen_at.desc", "limit": "3000"})
         return _only_active(rows)
+
+    def delivered_urls_since(self, since):
+        """Links de los avisos reales (no silenciosos) generados desde `since`: lo que pudo llegarle a alguien conectada."""
+        rows = self._req("GET", "events", {"select": "listing_key", "silent": "eq.false",
+                                           "created_at": f"gte.{since}", "limit": "5000"})
+        return [r["listing_key"] for r in rows if r.get("listing_key")]
 
     # --- vinculo con Telegram ---
     def user_by_link_token(self, token):
@@ -310,6 +316,9 @@ class MemoryDB:
 
     def active_listings(self):
         return _only_active(copy.deepcopy(getattr(self, "listings", [])))
+
+    def delivered_urls_since(self, since):
+        return [e["listing"].get("url") for e in self.events if not e["silent"] and e["listing"].get("url")]
 
     def add_event(self, listing, kind="new", price=None, prev_price=None, silent=False):
         eid = len(self.events) + 1

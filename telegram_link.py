@@ -26,6 +26,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
+import catchup
 import photos
 from matching import matches
 from notify import format_listing_message
@@ -101,6 +102,8 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
         if res == "blocked":
             break
         sent += 1
+        if catchup.vistos(db, user["id"]) is not None:
+            catchup.marcar(db, user["id"], [l.get("url")])
         sleep(0.1)
     db.bump_sent(user["id"], "backlog_sent", sent)
     return sent
@@ -404,9 +407,16 @@ def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=3
             from daily_summary import send_daily
             send_daily(db, tg, admin_chat)
         try:
-            filters_changed_notice(db, tg, db.users_basic())
+            users = db.users_basic()
+            filters_changed_notice(db, tg, users)
         except Exception as e:
             print(f"[link] aviso de filtros fallo: {type(e).__name__}: {e}")
+        try:
+            n = catchup.enviar_rezago(db, tg, db.users_basic(), sleep=time.sleep)
+            if n:
+                print(f"[link] pisos viejos enviados: {n}")
+        except Exception as e:
+            print(f"[link] rezago fallo: {type(e).__name__}: {e}")
         return housekeeping(db, tg, admin_chat, landing_url, send_invite)
     except Exception as e:
         print(f"[link] housekeeping fallo: {type(e).__name__}: {e}")
