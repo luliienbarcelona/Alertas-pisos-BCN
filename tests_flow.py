@@ -739,29 +739,57 @@ class TestPisosDeRezago(unittest.TestCase):
         db.listings = [piso(1, 48), piso(2, 30), piso(3, 5), piso(4, 60, price=3000), piso(5, 100), piso(6, 90),
                        piso(7, 80), piso(8, 70), piso(9, 65)]
         db.add_event(piso(5, 100), silent=False)                       # a este ya le llego como aviso: no se repite
-        n = catchup.enviar_rezago(db, t, db.users_basic(), now=now)
+        n = catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: True)
         self.assertEqual(n, 5)                                         # tope por vuelta
         enviados = " ".join(t.sent)
         self.assertNotIn("a/3", enviados); self.assertNotIn("a/4", enviados)   # muy nuevo (<24 h) / fuera de filtros
         self.assertNotIn("a/5", enviados)
-        n2 = catchup.enviar_rezago(db, t, db.users_basic(), now=now)
+        n2 = catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: True)
         self.assertEqual(n2, 1)                                        # quedaba 1 (de 6 posibles, 5 ya mandados)
-        self.assertEqual(catchup.enviar_rezago(db, t, db.users_basic(), now=now), 0)   # no repite
-        self.assertEqual(catchup.enviar_rezago(db, T(), db.users_basic(), now=now.replace(hour=1)), 0)  # de noche no
+        self.assertEqual(catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: True), 0)   # no repite
+        self.assertEqual(catchup.enviar_rezago(db, T(), db.users_basic(), now=now.replace(hour=1), check=lambda u: True), 0)  # de noche no
 
 
 class TestRezagoNoRepiteElResumenInicial(unittest.TestCase):
-    def test_lo_que_ya_estaba_al_conectar_no_se_manda(self):
+    def _setup(self, n):
         from datetime import datetime, timedelta, timezone
         from db import MemoryDB
-        import catchup
         class T:
             def __init__(s): s.sent = []
             def send(s, chat, text, **k): s.sent.append(text); return "ok"
         now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
         db = MemoryDB(); t = T()
-        u = db.add_user(status="active", telegram_chat_id=7, filters={}, linked_at=(now - timedelta(days=2)).isoformat())
-        mk = lambda i, h: dict(L(url=f"https://a/{i}"), first_seen_at=(now - timedelta(hours=h)).isoformat(), last_seen_at=now.isoformat())
-        db.listings = [mk(1, 100), mk(2, 90), mk(3, 30)]   # 1 y 2 estaban al conectar (hace 48 h); 3 llego despues y quedo en silencio
-        catchup.enviar_rezago(db, t, db.users_basic(), now=now)
-        self.assertEqual(len(t.sent), 1); self.assertIn("a/3", t.sent[0])
+        db.add_user(status="active", telegram_chat_id=7, filters={}, linked_at=(now - timedelta(days=2)).isoformat())
+        db.listings = [dict(L(url=f"https://a/{i}"), first_seen_at=(now - timedelta(hours=60 + i)).isoformat(),
+                            last_seen_at=now.isoformat()) for i in range(n)]
+        return db, t, now
+
+    def test_manda_el_resto_que_no_entro_en_el_primer_resumen(self):
+        import catchup
+        db, t, now = self._setup(22)   # al conectar eran 22: el resumen mostro los 20 mas nuevos
+        catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: True)
+        self.assertEqual(len(t.sent), 2)
+        self.assertTrue(any("a/20" in x for x in t.sent) and any("a/21" in x for x in t.sent))
+
+    def test_no_manda_lo_que_ya_no_esta_en_la_web(self):
+        import catchup
+        db, t, now = self._setup(22)
+        catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: u.endswith("/21"))
+        self.assertEqual(len(t.sent), 1); self.assertIn("a/21", t.sent[0])
+        catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: True)   # lo que no estaba no vuelve
+        self.assertEqual(len(t.sent), 1)
+
+    def test_si_no_se_puede_comprobar_no_manda(self):
+        import catchup
+        db, t, now = self._setup(22)
+        catchup.enviar_rezago(db, t, db.users_basic(), now=now, check=lambda u: None)
+        self.assertEqual(t.sent, [])
+
+    def test_disponible_detecta_404_y_portada(self):
+        import catchup
+        R = lambda code, url, text="": type("R", (), dict(status_code=code, url=url, text=text))
+        self.assertFalse(catchup.disponible("https://x.com/a/1", get=lambda u: R(404, u)))
+        self.assertFalse(catchup.disponible("https://x.com/a/1", get=lambda u: R(200, "https://x.com/")))
+        self.assertFalse(catchup.disponible("https://x.com/a/1", get=lambda u: R(200, u, "Este anuncio ya no está disponible")))
+        self.assertTrue(catchup.disponible("https://x.com/a/1", get=lambda u: R(200, u, "piso")))
+        self.assertIsNone(catchup.disponible("https://x.com/a/1", get=lambda u: R(403, u)))
