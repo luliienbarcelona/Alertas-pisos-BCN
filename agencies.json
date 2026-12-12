@@ -136,7 +136,7 @@
     "module": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-10-04T23:36:47+00:00",
     "failure_count": 0,
     "notes": "Activada 2026-09-30 con scraper de sitemap (sources/sitemap_agency.py). Corregido 2026-10-05 (dos veces): el patron original \"/alquiler/\" dejaba pasar fichas de otras ciudades y de locales/garajes (Tecnocasa es nacional y el sitemap mezcla todo). Un primer arreglo uso \"/cataluna/barcelona/\" que estaba mal (las fichas reales NO llevan segmento de comunidad: son /alquiler/{tipo}/{provincia}/{ciudad}/{id}.html) y dejo la fuente sin matchear nada ~7h. Patron actual: solo tipos de vivienda en provincia barcelona + ciudad barcelona, verificado contra las URLs reales ya vistas en sitemap_seen.json.",
@@ -159,7 +159,7 @@
     "max_pages": 1,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "HTML real, barato de scrapear. Auditoría 2026-09-29: siempre devolvió los mismos pisos de lujo en Passeig de Gràcia (8.000-11.000€), nada bajo 1600€ hasta ahora, pero se mantiene en Tier 2 por si cambia su inventario, no cuesta nada monitorearlo cada 15 min."
@@ -398,7 +398,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada a mano el 2026-09-29: discovery la había rechazado por error (miró una URL sin listado en vez de la home). La home sí tiene un piso en Vila Olímpica a 1.588€/81m2, dentro de tu presupuesto. También tiene algo de lujo (Diagonal Mar 2.897€), ojo con eso."
@@ -413,7 +413,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-10T20:28:49+00:00",
     "failure_count": 0,
     "notes": "Sumada por discovery el 2026-09-29, confirmada a mano: portal del Col·legi d'Administradors de Finques (varios administradores reales, no un portal tipo Idealista). Pisos reales entre 1000-2850€, ej Balmes 124 a 1000€/75m2, Sagrada Familia también aparece."
@@ -1340,7 +1340,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 650€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -1372,8 +1372,8 @@
     "max_pages": 1,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
-    "last_new_listing": "2026-12-04T16:32:10+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
+    "last_new_listing": "2026-12-12T03:45:34+00:00",
     "failure_count": 0,
     "notes": "Sumada a mano el 2026-10-06 (Luli recibio un mail de ellos). Inmobiliaria de alto standing, asi que probablemente casi todo supere 1600 EUR (el unico alquiler visible al sumarla era una casa a 5.500), pero es barata de monitorear y puede aparecer algo. Misma plataforma que Fincas Gaudi (fichas terminan en -es<ID>.html). HTML con precio y m2 visibles, sin JS. robots.txt revisado: solo bloquea URLs con parametros modo=, od=, dt=, i=, c=; /results/?id_tipo_operacion=2 y las fichas .html estan permitidas. Sin paginacion conocida (max_pages=1): si hay mas alquileres de los que muestra la primera pagina, revisar."
   },
@@ -1415,7 +1415,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 100€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -1464,9 +1464,9 @@
     "skip_text_regex": "\\b(?:LLOGAT|LOCAL|PARKING)\\b",
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
-    "failure_count": 1,
+    "failure_count": 0,
     "notes": "Sumada a mano el 2026-10-09 (esta en catalan). Sitio chico, solo http (https redirige a http), sin robots.txt ni sitemap. El listado es HTML con 'Preu: 773€' pero SIN m2 en las tarjetas (require_m2=false: m2 queda desconocido) y los links son relativos sin barra inicial. OJO: el listado mezcla viviendas con LOCAL y PARKING y deja publicadas las ya alquiladas con la etiqueta LLOGAT; skip_text_regex las saltea. Al sumarla: 20 tarjetas, 18 LLOGAT y las 2 libres eran locales, o sea 0 viviendas disponibles hoy; se deja igual porque es barata de monitorear. default_zone=Poblenou cuando ni la tarjeta ni el nombre de la ficha dicen barrio (algunas fichas son de La Verneda, revisar la direccion). Sin paginacion."
   },
   {
@@ -1493,7 +1493,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 500€) y m² visibles, menciona Poblenou). Revisar a mano si conviene afinar el patrón."
@@ -1522,7 +1522,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía sitemap (sitemap con 136 fichas, 2/5 muestreadas OK (ej. https://bcnliving.es/estado/alquiler/)). Revisar a mano si conviene afinar el patrón.",
@@ -1551,7 +1551,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic ((vía home) tiene precio (ej. 500€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -1597,7 +1597,7 @@
     "max_pages": 1,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada a mano el 2026-10-13 (Instagram @finquesauger1909). Sitio Wix, un solo listado /properties-1 con 13 inmuebles, TODOS en venta hoy (0 alquileres), sin pestana de alquiler visible; los precios de venta quedan fuera por el filtro de 1600. Se deja porque es barata de monitorear y si publican un alquiler aparece en el mismo listado. No pude confirmar si Wix entrega las tarjetas en el HTML o por JS: si en Tier 2 sale siempre 0 anchors, pasarla a playwright. robots.txt sin verificar."
@@ -1764,7 +1764,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía sitemap (sitemap con 9 fichas, 1/2 muestreadas OK (ej. https://www.nolimitsbarceloneta.es/contacto/alquiler/)). Revisar a mano si conviene afinar el patrón.",
@@ -1784,8 +1784,8 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
-    "last_new_listing": "2026-12-09T13:57:51+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
+    "last_new_listing": "2026-12-12T03:45:34+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 1183€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
   },
@@ -1813,7 +1813,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 950€) y m² visibles, menciona Poblenou). Revisar a mano si conviene afinar el patrón."
@@ -2012,7 +2012,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 900€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2041,8 +2041,8 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
-    "last_new_listing": "2026-12-09T01:52:08+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
+    "last_new_listing": "2026-12-12T03:45:34+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 250€) y m² visibles, menciona Gracia). Revisar a mano si conviene afinar el patrón."
   },
@@ -2140,7 +2140,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 130€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2183,7 +2183,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic ((vía home) tiene precio (ej. 950€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2240,7 +2240,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 870€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2269,7 +2269,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-04T16:32:10+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 1600€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2298,7 +2298,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": null,
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía generic (tiene precio (ej. 120€) y m² visibles, menciona Eixample). Revisar a mano si conviene afinar el patrón."
@@ -2313,7 +2313,7 @@
     "href_pattern": null,
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-05T10:39:21+00:00",
     "failure_count": 0,
     "notes": "Sumada automáticamente por discovery, vía sitemap (sitemap con 6908 fichas, 3/8 muestreadas OK (ej. https://www.premiumhouses.es/alquilar)). Revisar a mano si conviene afinar el patrón.",
@@ -2338,7 +2338,7 @@
     "page_template": "https://www.maxricart.com/casas-y-pisos-de-lujo-en-alquiler-barcelona/{page}",
     "tier": 2,
     "active": true,
-    "last_scrape": "2026-12-11T10:32:44+00:00",
+    "last_scrape": "2026-12-12T03:45:34+00:00",
     "last_new_listing": "2026-12-10T20:28:49+00:00",
     "failure_count": 0,
     "notes": "Sumada 2026-12-09: lujo, HTML normal, fichas /propiedades/alquiler/<slug>/<id>. Mezcla oficinas y villas: lo filtra quality."
