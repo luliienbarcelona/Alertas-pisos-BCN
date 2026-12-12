@@ -21,10 +21,15 @@ espera = db.waitlist_pending(limit=50)
 for w in espera:
     print(f"  espera #{w['id']} {w['name']} <{w['email']}> {w.get('source_tag')} busca: {(w.get('looking_for') or '')[:80]}")
 if os.environ.get("MODO") == "aplicar":
-    for u in sin:
+    for u in []:
         db.set_status(u["id"], "paused")
         print(f"PAUSADA #{u['id']} {u.get('name')}")
-    libres = cap - (ocupados - len(sin))
+    ocupados -= len(sin)
+    if cap < ocupados + len(espera):
+        cap = ocupados + len(espera)
+        db.kv_set('cupo_max', cap)
+        print(f'cupo subido a {cap}')
+    libres = cap - ocupados
     land = os.environ.get("LANDING_URL", "")
     for w in espera[:max(libres, 0)]:
         print("INVITADA:", do_invite(db, w, None, land, mailer.send_invite if mailer.configured() else None).split("\n")[0])
