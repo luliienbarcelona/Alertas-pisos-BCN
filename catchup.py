@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 import photos
 from matching import matches
-from notify import format_listing_message
+from notify import alert_buttons, format_listing_message
 
 MAX_POR_VUELTA = 5
 MAX_POR_DIA = 10
@@ -128,7 +128,7 @@ def enviar_rezago(db, tg, users, now=None, activos=None, sleep=lambda s: None, c
                 continue                              # no se pudo comprobar: no se manda, se reintenta luego
             kw = {"photo_url": p} if (p := photos.photo_for(l)) else {}
             res = tg.send(u["telegram_chat_id"], format_listing_message(l, "available"), preview_url=l.get("url"),
-                          buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]], **kw)
+                          buttons=alert_buttons(0), **kw)
             if res == "blocked":
                 db.set_status(u["id"], "paused")
                 break

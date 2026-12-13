@@ -669,7 +669,7 @@ class TestMotivoDelPulgarAbajo(unittest.TestCase):
         handle_update(db, t, {"callback_query": {"id": "1", "data": "v:dn:3", "message": msg}}, "1", "https://l/")
         text, buttons = t.sent[0]
         self.assertIn("https://x.com/p1", text)
-        self.assertEqual(len(buttons), 8)                      # 7 motivos + Omitir
+        self.assertEqual(len(buttons), 9)                      # 8 motivos + Omitir
         self.assertEqual(buttons[0][0][1], "r:z:3")
         q = {"chat": {"id": 9}, "message_id": 6, "text": text}
         handle_update(db, t, {"callback_query": {"id": "2", "data": "r:z:3", "message": q}}, "1", "https://l/")
@@ -807,3 +807,42 @@ class TestVotoEnMensajeConFoto(unittest.TestCase):
         msg = {"chat": {"id": 9}, "message_id": 5, "caption": "Piso foto\nhttps://x.com/p9"}   # mensaje con foto: sin "text"
         handle_update(db, T(), {"callback_query": {"id": "1", "data": "v:up:0", "message": msg}}, "1", "https://l/")
         self.assertEqual(db.feedback[-1]["message"], "https://x.com/p9")
+
+
+class TestBotonDeEstafa(unittest.TestCase):
+    def _setup(self):
+        from db import MemoryDB
+        class T:
+            def __init__(s): s.sent, s.edits = [], []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, chat, mid, buttons): s.edits.append(buttons)
+        db = MemoryDB()
+        a = db.add_user(name="A", filters={}); db.link_user(a["id"], 9, 0)
+        b = db.add_user(name="B", filters={}); db.link_user(b["id"], 8, 0)
+        db.listings = [dict(L(url="https://x.com/p1"), first_seen_at="2026-12-10T10:00:00+00:00", last_seen_at="2099-01-01T00:00:00+00:00")]
+        return db, T(), a, b
+
+    def _tap(self, db, t, chat, link="https://x.com/p1"):
+        from telegram_link import handle_update
+        msg = {"chat": {"id": chat}, "message_id": 5, "text": "Piso\n" + link}
+        handle_update(db, t, {"callback_query": {"id": "1", "data": "v:sc:7", "message": msg}}, "1", "https://l/")
+
+    def test_una_persona_avisa_a_la_admin_y_no_oculta(self):
+        import os
+        os.environ["TELEGRAM_CHAT_ID"] = "1"
+        db, t, a, b = self._setup()
+        self._tap(db, t, 9)
+        self.assertTrue(any("p1" in x for x in t.sent))
+        self.assertIsNone(db.listings[0].get("hidden_reason"))
+        self.assertEqual(t.edits[-1][1][0][0].startswith("✅"), True)
+
+    def test_dos_personas_lo_ocultan_para_todas(self):
+        db, t, a, b = self._setup()
+        self._tap(db, t, 9); self._tap(db, t, 8)
+        self.assertEqual(db.listings[0]["hidden_reason"], "scam")
+
+    def test_la_misma_persona_dos_veces_no_alcanza(self):
+        db, t, a, b = self._setup()
+        self._tap(db, t, 9); self._tap(db, t, 9)
+        self.assertIsNone(db.listings[0].get("hidden_reason"))

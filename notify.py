@@ -97,3 +97,10 @@ def format_listing_message(listing: dict, kind: str = "new", prev_price=None, no
         lines.append("\n⚠️ Revisar a mano (no se pudo confirmar precio o m²)")
 
     return "\n".join(lines)
+
+
+def alert_buttons(event_id, voted=None):
+    """Botones de un aviso: 👍/👎 y, abajo, 🚩 para marcar un posible fraude. `voted` = "up", "dn" o "sc" marca el elegido."""
+    return [[("✅ 👍 Útil" if voted == "up" else "👍 Útil", f"v:up:{event_id}"),
+             ("✅ 👎 No me sirve" if voted == "dn" else "👎 No me sirve", f"v:dn:{event_id}")],
+            [("✅ 🚩 Marcado como estafa" if voted == "sc" else "🚩 Parece estafa", f"v:sc:{event_id}")]]

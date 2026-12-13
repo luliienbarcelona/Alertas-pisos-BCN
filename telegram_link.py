@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone
 import catchup
 import photos
 from matching import matches
-from notify import format_listing_message
+from notify import alert_buttons, format_listing_message
 
 HELP = (
     "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
@@ -98,7 +98,7 @@ def send_backlog(db, tg, chat_id, user, limit=BACKLOG_LIMIT, sleep=time.sleep):
     for l in shown:
         kw = {"photo_url": photo} if (photo := photos.photo_for(l)) else {}
         res = tg.send(chat_id, format_listing_message(l, "available"), preview_url=l.get("url"),
-                      buttons=[[("👍 Útil", "v:up:0"), ("👎 No me sirve", "v:dn:0")]], **kw)
+                      buttons=alert_buttons(0), **kw)
         if res == "blocked":
             break
         sent += 1
@@ -499,6 +499,7 @@ REASONS = {
     "n": ("🚫 No es un alquiler normal (habitación, temporada, local...)", "no es alquiler normal"),
     "d": ("🔁 Ya lo había visto", "repetido"),
     "g": ("👎 No me gusta (fotos, estado, estilo)", "no me gusta"),
+    "e": ("🚩 Parece estafa o anuncio falso", "estafa"),
     "o": ("✍️ Otro (te escribo)", "otro"),
 }
 REASON_WAIT_MIN = 20
@@ -534,10 +535,32 @@ def handle_reason(db, tg, cb):
     db.add_feedback(me["id"], "vote_reason", message=f"{code}|{link}", event_id=int(m.group(2)))
     if edit and msg.get("message_id") is not None:
         edit(chat_id, msg["message_id"], [[("✅ " + REASONS[code][0], "r:done:0")]])
+    if code == "e" and link:
+        registrar_estafa(db, tg, me, link, int(m.group(2)), ya_guardado=True)
     if code == "o":
         db.kv_set(f"reason_wait_{me['id']}", f"{int(time.time())}|{link}")
         tg.send(chat_id, "Dale, escribime en un mensaje qué pasó con este piso. ✍️", preview=False)
     tg.answer_callback(cb.get("id"), "¡Gracias! Lo tengo en cuenta. 🙌")
+
+
+ESTAFA_MIN_PERSONAS = 2
+
+
+def registrar_estafa(db, tg, me, link, event_id, ya_guardado=False):
+    """Una persona marco un piso como posible estafa. Se avisa a la admin y, si lo marcan 2 personas distintas,
+    se oculta para todas (los demas dejan de recibirlo y no entra a resumenes ni rezago)."""
+    if not link:
+        return
+    if not ya_guardado:
+        db.add_feedback(me["id"], "vote_reason", message=f"e|{link}", event_id=event_id)
+    quienes = db.scam_reporters(link)
+    oculto = False
+    if len(quienes) >= ESTAFA_MIN_PERSONAS:
+        oculto = db.hide_by_url(link, "scam")
+    admin = os.environ.get("TELEGRAM_CHAT_ID")
+    if admin and hasattr(tg, "send"):
+        tg.send(admin, f"🚩 {html.escape(me.get('name') or '')} marcó un posible fraude ({len(quienes)} persona(s)"
+                       f"{', ya lo oculté para todas' if oculto else ''}):\n{html.escape(link)}", preview=False)
 
 
 def take_reason_wait(db, user):
@@ -556,7 +579,7 @@ def take_reason_wait(db, user):
 
 def handle_vote(db, tg, cb):
     """Botones 👍/👎 de los avisos: callback_data = v:up:<id evento> o v:dn:<id evento>."""
-    m = re.fullmatch(r"v:(up|dn):(\d{1,18})", cb.get("data") or "")
+    m = re.fullmatch(r"v:(up|dn|sc):(\d{1,18})", cb.get("data") or "")
     msg = cb.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
     me = db.user_by_chat(chat_id) if chat_id is not None and m else None
@@ -565,14 +588,19 @@ def handle_vote(db, tg, cb):
         # "disponible ahora" no tienen numero de evento, y asi se sabe de que piso es cada voto
         link = re.search(r"https?://\S+", msg.get("text") or msg.get("caption") or "")
         link = link.group(0) if link else None
-        up = m.group(1) == "up"
+        kind = m.group(1)
+        up = kind == "up"
+        edit = getattr(tg, "edit_buttons", None)
+        if kind == "sc":
+            registrar_estafa(db, tg, me, link, int(m.group(2)))
+            if edit and msg.get("message_id") is not None:
+                edit(chat_id, msg["message_id"], alert_buttons(m.group(2), "sc"))
+            tg.answer_callback(cb.get("id"), "¡Gracias! Lo marqué para revisar. Si otra persona también lo marca, lo saco para todas.")
+            return
         db.clear_vote(me["id"], int(m.group(2)), link)   # cambiar de opinion reemplaza, no suma
         db.add_feedback(me["id"], "vote_up" if up else "vote_down", message=link, event_id=int(m.group(2)))
-        edit = getattr(tg, "edit_buttons", None)
         if edit and msg.get("message_id") is not None:   # el boton elegido queda marcado
-            edit(chat_id, msg["message_id"], [[
-                ("✅ 👍 Útil" if up else "👍 Útil", f"v:up:{m.group(2)}"),
-                ("👎 No me sirve" if up else "✅ 👎 No me sirve", f"v:dn:{m.group(2)}")]])
+            edit(chat_id, msg["message_id"], alert_buttons(m.group(2), kind))
     if me and not up:
         if hasattr(tg, "send"):
             ask_reason(tg, chat_id, link, m.group(2))

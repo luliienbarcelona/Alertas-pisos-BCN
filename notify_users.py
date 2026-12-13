@@ -15,7 +15,7 @@ import time
 import catchup
 import photos
 from matching import matches
-from notify import format_listing_message
+from notify import alert_buttons, format_listing_message
 
 
 def deliver_pending(db, tg, sleep=time.sleep, batch=500):
@@ -41,7 +41,7 @@ def deliver_pending(db, tg, sleep=time.sleep, batch=500):
             if not matches(u["filters"], e["listing"], e["kind"]):
                 continue
             text = format_listing_message(e["listing"], e["kind"], e.get("prev_price"))
-            buttons = [[("👍 Útil", f"v:up:{e['id']}"), ("👎 No me sirve", f"v:dn:{e['id']}")]]
+            buttons = alert_buttons(e["id"])
             kw = {"photo_url": photo} if (photo := photos.photo_for(e["listing"])) else {}
             res = tg.send(u["telegram_chat_id"], text, buttons=buttons,
                           preview_url=e["listing"].get("url"), **kw)

@@ -136,6 +136,15 @@ class SupabaseDB:
                 last[r["message"]] = r["kind"]
         return list(last.items())[::-1]   # [(url, kind)] los mas recientes primero
 
+    def scam_reporters(self, url):
+        """Ids de las personas que marcaron ese piso como estafa."""
+        rows = self._req("GET", "feedback", {"select": "user_id", "kind": "eq.vote_reason", "message": f"eq.e|{url}"})
+        return {r["user_id"] for r in rows}
+
+    def hide_by_url(self, url, reason):
+        self._req("PATCH", "listings", {"url": f"eq.{url}"}, {"hidden_reason": reason})
+        return True
+
     def clear_vote(self, user_id, event_id, message):
         """Borra el voto previo de esa persona sobre ese piso (para que cambiar de opinion no cuente doble)."""
         params = {"user_id": f"eq.{user_id}", "kind": "in.(vote_up,vote_down)", "event_id": f"eq.{event_id}",
@@ -378,6 +387,15 @@ class MemoryDB:
             if f["user_id"] == user_id and f["kind"] in ("vote_up", "vote_down") and f.get("message"):
                 last[f["message"]] = f["kind"]
         return list(last.items())[::-1]
+
+    def scam_reporters(self, url):
+        return {f["user_id"] for f in self.feedback if f["kind"] == "vote_reason" and f.get("message") == f"e|{url}"}
+
+    def hide_by_url(self, url, reason):
+        for l in getattr(self, "listings", []):
+            if l.get("url") == url:
+                l["hidden_reason"] = reason
+        return True
 
     def clear_vote(self, user_id, event_id, message):
         self.feedback = [f for f in self.feedback if not (
