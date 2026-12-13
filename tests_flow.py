@@ -793,3 +793,17 @@ class TestRezagoNoRepiteElResumenInicial(unittest.TestCase):
         self.assertFalse(catchup.disponible("https://x.com/a/1", get=lambda u: R(200, u, "Este anuncio ya no está disponible")))
         self.assertTrue(catchup.disponible("https://x.com/a/1", get=lambda u: R(200, u, "piso")))
         self.assertIsNone(catchup.disponible("https://x.com/a/1", get=lambda u: R(403, u)))
+
+
+class TestVotoEnMensajeConFoto(unittest.TestCase):
+    def test_el_link_sale_del_caption(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def send(s, *a, **k): return "ok"
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, *a, **k): pass
+        db = MemoryDB(); u = db.add_user(filters={}); db.link_user(u["id"], 9, 0)
+        msg = {"chat": {"id": 9}, "message_id": 5, "caption": "Piso foto\nhttps://x.com/p9"}   # mensaje con foto: sin "text"
+        handle_update(db, T(), {"callback_query": {"id": "1", "data": "v:up:0", "message": msg}}, "1", "https://l/")
+        self.assertEqual(db.feedback[-1]["message"], "https://x.com/p9")

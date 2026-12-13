@@ -523,7 +523,7 @@ def handle_reason(db, tg, cb):
     if not me or (code not in REASONS and code != "x"):
         tg.answer_callback(cb.get("id"), "")
         return
-    link = re.search(r"https?://\S+", msg.get("text") or "")
+    link = re.search(r"https?://\S+", msg.get("text") or msg.get("caption") or "")
     link = link.group(0) if link else ""
     edit = getattr(tg, "edit_buttons", None)
     if code == "x":
@@ -563,7 +563,7 @@ def handle_vote(db, tg, cb):
     if me:
         # el voto guarda tambien el link del piso (sale del texto del aviso): los avisos de
         # "disponible ahora" no tienen numero de evento, y asi se sabe de que piso es cada voto
-        link = re.search(r"https?://\S+", msg.get("text") or "")
+        link = re.search(r"https?://\S+", msg.get("text") or msg.get("caption") or "")
         link = link.group(0) if link else None
         up = m.group(1) == "up"
         db.clear_vote(me["id"], int(m.group(2)), link)   # cambiar de opinion reemplaza, no suma
@@ -577,7 +577,7 @@ def handle_vote(db, tg, cb):
         if hasattr(tg, "send"):
             ask_reason(tg, chat_id, link, m.group(2))
         nudge_filters(db, tg, me, chat_id)
-    tg.answer_callback(cb.get("id"), "¡Gracias por tu voto! Podés cambiarlo cuando quieras." if me else "")
+    tg.answer_callback(cb.get("id"), ("¡Gracias! Tus favoritos con link los ves con /utiles." if up else "¡Gracias por tu voto! Podés cambiarlo cuando quieras.") if me else "")
 
 
 def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None):
