@@ -846,3 +846,32 @@ class TestBotonDeEstafa(unittest.TestCase):
         db, t, a, b = self._setup()
         self._tap(db, t, 9); self._tap(db, t, 9)
         self.assertIsNone(db.listings[0].get("hidden_reason"))
+
+
+class TestAnunciosFalsos(unittest.TestCase):
+    def _l(self, i, zone, price=600, m2=105, beds=3, source="Fotocasa"):
+        return {"source": source, "url": f"https://f.es/{i}", "zone": zone, "title": f"Piso {i}",
+                "price": price, "m2": m2, "beds": beds}
+
+    def test_ficha_calcada_en_barrios_distintos_se_oculta(self):
+        import os, tempfile
+        from store import FileStore
+        from ingest import ingest
+        st = FileStore(os.path.join(tempfile.mkdtemp(), "s.json"))
+        ingest([self._l(0, "Sants", price=1200, m2=60, beds=2)], st)       # la fuente ya existe: no es silenciosa
+        zonas = ["La Dreta de l'Eixample", "Pedralbes", "El Camp d'en Grassot i Gràcia Nova", "El Poblenou"]
+        s = ingest([self._l(i + 1, z, price=800) for i, z in enumerate(zonas)] + [self._l(9, "Sants", price=1300, m2=60, beds=2)], st)
+        h = {r["url"].rsplit("/", 1)[1]: r["hidden_reason"] for r in st.data["listings"].values()}
+        self.assertEqual([h[str(i)] for i in (1, 2, 3, 4)], ["suspicious_pattern"] * 4)
+        self.assertIsNone(h["9"])
+        self.assertEqual(s["nuevos"], 1)
+
+    def test_edificio_real_mismo_barrio_no_se_oculta(self):
+        from scam_pattern import firmas_sospechosas
+        items = [dict(key=i, source="F", price=900, m2=50, beds=2, barrio="El Poblenou") for i in range(4)]
+        self.assertEqual(firmas_sospechosas(items), set())
+
+    def test_precio_por_m2_imposible(self):
+        from quality import classify
+        self.assertEqual(classify(dict(self._l(1, "Pedralbes")))["hidden_reason"], "price_too_low")
+        self.assertIsNone(classify(dict(self._l(2, "Pedralbes", price=1000)))["hidden_reason"])

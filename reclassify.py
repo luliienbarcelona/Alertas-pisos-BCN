@@ -51,6 +51,15 @@ def main():
             print(f"  gemelo oculto | {r.get('source')} | {r.get('price')} € {r.get('m2')} m2 | {r.get('url')}")
         else:
             keep.append(r)
+    # fichas calcadas repetidas en barrios distintos (anuncios falsos)
+    from scam_pattern import firma, firmas_sospechosas
+    vivos = [x for x in rows if not x.get("hidden_reason")]
+    sosp = firmas_sospechosas(vivos)
+    for r in vivos:
+        if firma(r) in sosp:
+            db._req("PATCH", "listings", {"key": f"eq.{r['key']}"}, {"hidden_reason": "suspicious_pattern"}, prefer="return=minimal")
+            changes["None -> suspicious_pattern"] += 1
+            print(f"  ficha repetida oculta | {r.get('source')} | {r.get('price')} € {r.get('m2')} m2 | {r.get('barrio')} | {r.get('url')}")
     print(f"\n[reclasificar] revisados: {len(rows)} | cambiados: {sum(changes.values())} | detalle: {dict(changes)}")
 
 

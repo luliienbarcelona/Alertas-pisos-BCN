@@ -194,6 +194,7 @@ def _is_room(listing) -> bool:
 # lectura (venta, precio por noche o por m2).
 SANITY_MAX_PRICE = 10000
 SANITY_MIN_PRICE = 150
+SANITY_MIN_EUR_M2 = 6.5   # un piso de 30 m2 o mas a menos de 6,5 EUR/m2 es un anuncio gancho
 
 
 def classify(listing: dict) -> dict:
@@ -222,6 +223,8 @@ def classify(listing: dict) -> dict:
     elif price is not None and price > SANITY_MAX_PRICE:
         reason = "price_looks_like_sale"
     elif price is not None and price < SANITY_MIN_PRICE:
+        reason = "price_too_low"
+    elif price and listing.get("m2") and listing["m2"] >= 30 and price / listing["m2"] < SANITY_MIN_EUR_M2:
         reason = "price_too_low"
     listing["hidden_reason"] = reason
     return listing

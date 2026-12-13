@@ -12,6 +12,7 @@ inmobiliaria. Asi nadie se entera de que se agrego una agencia.
 from dedupe import listing_key
 from twins import is_twin
 from quality import classify
+from scam_pattern import firma, firmas_sospechosas
 from store import LISTING_COLUMNS, EVENT_COLUMNS
 
 
@@ -53,6 +54,14 @@ def ingest(listings, store):
     # pisos visibles ya conocidos: para no avisar dos veces el mismo piso de dos fuentes
     shown = [dict(v) for v in known.values() if not v.get("hidden_reason")]
 
+    # fichas calcadas repetidas en barrios distintos (tipico de anuncios falsos): se cuentan las de esta corrida
+    # y las ya guardadas
+    for l in listings:
+        classify(l)
+    sospechosas = firmas_sospechosas(
+        [dict(v, key=k) for k, v in known.items() if not v.get("hidden_reason")]
+        + [dict(l, key=listing_key(l)) for l in listings if not l.get("hidden_reason")])
+
     rows, events = {}, []
     summary = {"nuevos": 0, "bajas": 0, "ocultos": 0, "silenciosos": 0}
     new_keys = set()
@@ -61,6 +70,8 @@ def ingest(listings, store):
 
     for listing in listings:
         classify(listing)
+        if not listing.get("hidden_reason") and firma(listing) in sospechosas:
+            listing["hidden_reason"] = "suspicious_pattern"
         key = listing_key(listing)
         hidden = listing["hidden_reason"] is not None
         price = listing.get("price")
