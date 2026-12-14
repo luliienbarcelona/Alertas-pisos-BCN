@@ -735,7 +735,7 @@ class TestPisosDeRezago(unittest.TestCase):
                         linked_at=(now - timedelta(days=10)).isoformat())
         def piso(i, horas, **k):
             return dict(L(url=f"https://a/{i}", price=1500), first_seen_at=(now - timedelta(hours=horas)).isoformat(),
-                        last_seen_at=now.isoformat(), **k)
+                        last_seen_at="2099-01-01T00:00:00+00:00", **k)
         db.listings = [piso(1, 48), piso(2, 30), piso(3, 5), piso(4, 60, price=3000), piso(5, 100), piso(6, 90),
                        piso(7, 80), piso(8, 70), piso(9, 65)]
         db.add_event(piso(5, 100), silent=False)                       # a este ya le llego como aviso: no se repite
@@ -761,7 +761,7 @@ class TestRezagoNoRepiteElResumenInicial(unittest.TestCase):
         db = MemoryDB(); t = T()
         db.add_user(status="active", telegram_chat_id=7, filters={}, linked_at=(now - timedelta(days=2)).isoformat())
         db.listings = [dict(L(url=f"https://a/{i}"), first_seen_at=(now - timedelta(hours=60 + i)).isoformat(),
-                            last_seen_at=now.isoformat()) for i in range(n)]
+                            last_seen_at="2099-01-01T00:00:00+00:00") for i in range(n)]
         return db, t, now
 
     def test_manda_el_resto_que_no_entro_en_el_primer_resumen(self):
