@@ -25,10 +25,10 @@ import requests
 from config import REQUEST_HEADERS, EXCLUDE_KEYWORDS
 from sources.zone_match import match_zone
 
-API_URL = (
-    "https://thecat.monapart.com/web/estates/rent/f1e4a71a4a65838e436061fbedb1cc42"
-    "?province=barcelona&_qty=9007199254740991"
-)
+API_BASE = "https://thecat.monapart.com/web/estates/rent/f1e4a71a4a65838e436061fbedb1cc42?province=barcelona&_qty="
+# Con la cantidad gigante la API tardaba mas de 60 s (diciembre 2026): se prueba primero con un tope razonable.
+API_URLS = [API_BASE + "300", API_BASE + "9007199254740991"]
+API_URL = API_URLS[-1]
 LISTING_URL = "https://www.monapart.com/viviendas/{reference}"
 
 NON_HOUSING_ESTATE_TYPES = {
@@ -96,10 +96,10 @@ def parse_results(results: list) -> list:
 
 def scrape_all_zones():
     last = None
-    for attempt in range(3):  # la API a veces tarda mas de 30 s: se reintenta con mas margen
+    for attempt, url in enumerate(API_URLS + API_URLS[:1]):   # 3 intentos, sin gastar minutos del ciclo
         try:
-            resp = requests.get(API_URL, headers={**REQUEST_HEADERS, "Accept": "application/json"},
-                                timeout=60)
+            resp = requests.get(url, headers={**REQUEST_HEADERS, "Accept": "application/json"},
+                                timeout=30)
             resp.raise_for_status()
             results = resp.json().get("results", [])
             break
