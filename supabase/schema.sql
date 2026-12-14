@@ -90,7 +90,7 @@ alter table users add column if not exists is_test boolean not null default fals
 create table if not exists feedback (
   id         bigint generated always as identity primary key,
   user_id    bigint not null references users(id) on delete cascade,  -- /borrarme se lleva tambien su feedback
-  kind       text not null check (kind in ('text', 'vote_up', 'vote_down')),
+  kind       text not null check (kind in ('text', 'vote_up', 'vote_down', 'vote_reason')),
   event_id   bigint,                                                   -- aviso votado (si es un voto)
   message    text,
   created_at timestamptz not null default now()
@@ -239,3 +239,7 @@ create or replace view public.newsletter_subscribers as
   select email, name, 'usuaria' as origen, created_at from users where newsletter and email is not null;
 revoke all on public.newsletter_subscribers from public, anon, authenticated;
 grant select on public.newsletter_subscribers to service_role;
+
+-- Motivos del 👎 y avisos de estafa (kind = vote_reason). Para bases creadas antes de esto:
+alter table feedback drop constraint if exists feedback_kind_check;
+alter table feedback add constraint feedback_kind_check check (kind in ('text', 'vote_up', 'vote_down', 'vote_reason'));

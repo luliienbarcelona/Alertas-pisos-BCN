@@ -532,7 +532,10 @@ def handle_reason(db, tg, cb):
             edit(chat_id, msg["message_id"], [])
         tg.answer_callback(cb.get("id"), "")
         return
-    db.add_feedback(me["id"], "vote_reason", message=f"{code}|{link}", event_id=int(m.group(2)))
+    try:
+        db.add_feedback(me["id"], "vote_reason", message=f"{code}|{link}", event_id=int(m.group(2)))
+    except Exception as e:   # por ejemplo si la base todavia no acepta este tipo de feedback: el boton igual responde
+        print(f"[link] no pude guardar el motivo: {e}")
     if edit and msg.get("message_id") is not None:
         edit(chat_id, msg["message_id"], [[("✅ " + REASONS[code][0], "r:done:0")]])
     if code == "e" and link:
@@ -552,8 +555,14 @@ def registrar_estafa(db, tg, me, link, event_id, ya_guardado=False):
     if not link:
         return
     if not ya_guardado:
-        db.add_feedback(me["id"], "vote_reason", message=f"e|{link}", event_id=event_id)
-    quienes = db.scam_reporters(link)
+        try:
+            db.add_feedback(me["id"], "vote_reason", message=f"e|{link}", event_id=event_id)
+        except Exception as e:
+            print(f"[link] no pude guardar el aviso de estafa: {e}")
+    try:
+        quienes = db.scam_reporters(link) | {me["id"]}
+    except Exception:
+        quienes = {me["id"]}
     oculto = False
     if len(quienes) >= ESTAFA_MIN_PERSONAS:
         oculto = db.hide_by_url(link, "scam")
