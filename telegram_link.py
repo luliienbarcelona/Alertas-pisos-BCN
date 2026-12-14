@@ -342,13 +342,42 @@ def housekeeping(db, tg, admin_chat, landing_url, send_invite, now=None):
     invited = 0
     libres = cap - ocupados
     if libres > 0 and send_invite and landing_url:
-        for w in db.waitlist_pending(limit=libres):
+        avisadas = set((db.kv_get("fuera_bcn_avisadas") or "").split())
+        for w in db.waitlist_pending(limit=libres + 20):
+            if invited >= libres:
+                break
+            fuera = busca_fuera_de_barcelona(w.get("looking_for"))
+            if fuera:   # el bot solo cubre la ciudad de Barcelona: no se invita solo, se le consulta a la admin una vez
+                if str(w["id"]) not in avisadas and admin_chat:
+                    tg.send(admin_chat, f"📍 {html.escape(w['name'])} busca en {html.escape(fuera)}, fuera de Barcelona ciudad. "
+                                        f"No la invité sola. Si querés invitarla igual, usá el botón Invitar del aviso de su alta.")
+                    avisadas.add(str(w["id"]))
+                    db.kv_set("fuera_bcn_avisadas", " ".join(sorted(avisadas)))
+                continue
             res = do_invite(db, w, None, landing_url, send_invite)
             invited += 1
             if admin_chat:
                 tg.send(admin_chat, f"🎟️ Había cupo libre ({ocupados + invited}/{cap}): invité a {html.escape(w['name'])} "
                                     f"automáticamente.\n{res}")
     return len(paused), invited
+
+
+FUERA_DE_BCN = ("castelldefels", "badalona", "hospitalet", "sant cugat", "sitges", "cornella", "esplugues", "sant adria",
+                "santa coloma", "viladecans", "gava", "sabadell", "terrassa", "mataro", "el prat", "prat de llobregat",
+                "sant joan desp", "sant just", "montgat", "tiana", "premia", "rubi", "vilanova", "cerdanyola", "molins de rei",
+                "sant boi", "sant feliu", "granollers", "girona", "tarragona", "madrid", "valencia")
+
+
+def busca_fuera_de_barcelona(texto):
+    """Devuelve el municipio si el texto de busqueda nombra uno fuera de Barcelona ciudad y no nombra Barcelona."""
+    import unicodedata
+    t = unicodedata.normalize("NFKD", (texto or "").lower()).encode("ascii", "ignore").decode()
+    if re.search(r"barcelona|barna|bcn", t):
+        return None
+    for m in FUERA_DE_BCN:
+        if re.search(r"\b" + re.escape(m), t):
+            return m.capitalize()
+    return None
 
 
 _RELAX = (("max_price", None, "subir el precio máximo o sacarlo"), ("min_m2", None, "bajar los m² mínimos o sacarlos"),

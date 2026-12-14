@@ -875,3 +875,13 @@ class TestAnunciosFalsos(unittest.TestCase):
         from quality import classify
         self.assertEqual(classify(dict(self._l(1, "Pedralbes")))["hidden_reason"], "price_too_low")
         self.assertIsNone(classify(dict(self._l(2, "Pedralbes", price=1000)))["hidden_reason"])
+
+
+class TestBuscaFueraDeBarcelona(unittest.TestCase):
+    def test_detecta_municipios_de_afuera(self):
+        from telegram_link import busca_fuera_de_barcelona as f
+        self.assertEqual(f("Castelldefels, 1200€, piso cerca de la playa 2 habitaciones"), "Castelldefels")
+        self.assertEqual(f("L'Hospitalet o Cornellà"), "Hospitalet")
+        self.assertIsNone(f("Barcelona o Badalona"))
+        self.assertIsNone(f("Poblenou, 2 hab"))
+        self.assertIsNone(f(None))
