@@ -26,6 +26,7 @@ Variables de entorno (opcionales, para pruebas):
 import os
 import random
 import subprocess
+import sys
 import time
 
 import main as tier1
@@ -66,6 +67,42 @@ def commit_state(files, message: str) -> bool:
     except Exception as e:
         print(f"[loop] error de git: {e}")
         return False
+
+
+def _code_changed():
+    """True si en main hay codigo nuevo (algo que no sea el estado del scraper ni la landing)."""
+    try:
+        if _git("fetch", "--quiet", "origin", "main").returncode != 0:
+            return False
+        names = _git("diff", "--name-only", "HEAD", "origin/main").stdout.split()
+        ignorar = ("health.json", "landing/", "README", "supabase/", ".github/")
+        codigo = [n for n in names if not n.startswith(ignorar) and n != "requirements.txt"]
+        if "requirements.txt" in names:
+            print("[loop] cambió requirements.txt: no me actualizo solo, hace falta relanzar el job")
+            return False
+        return bool(codigo)
+    except Exception as e:
+        print(f"[loop] no pude comprobar si hay codigo nuevo: {e}")
+        return False
+
+
+def _reload_with_new_code(deadline, stop, bot_thread):
+    """Trae el codigo nuevo y reinicia el proceso entre vueltas, sin cortar el job de Actions: asi no hace falta
+    cancelar scrape_fast a mano para que cargue un cambio."""
+    commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
+    res = _git("pull", "--rebase", "--autostash", "origin", "main")
+    if res.returncode != 0:
+        print(f"[loop] no pude traer el codigo nuevo: {res.stderr.strip()[:200]}")
+        return
+    remaining = int(deadline - time.monotonic())
+    if remaining < 120:
+        return
+    print(f"[loop] codigo nuevo en main: reinicio con lo nuevo (quedan {remaining}s)")
+    stop.set()
+    if bot_thread:
+        bot_thread.join(timeout=30)
+    os.environ["LOOP_DURATION_SECONDS"] = str(remaining)
+    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)])
 
 
 def _make_bot():
@@ -150,6 +187,9 @@ def main():
 
         if _dirty("health.json"):
             commit_state(["health.json"], "Actualizar salud de las fuentes [skip ci]")
+
+        if _code_changed():
+            _reload_with_new_code(deadline, stop, bot_thread)
 
         i += 1
         elapsed = time.monotonic() - started

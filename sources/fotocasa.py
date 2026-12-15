@@ -96,6 +96,7 @@ def parse_item(item):
     age = _age_days(item)
     return {
         "zone": zone,
+        "advertiser": str(item.get("clientAlias") or "").strip()[:80] or None,
         "title": text[:300],
         "snippet": desc[:600],
         "price": float(price),

@@ -29,7 +29,7 @@ from db import auth_headers, project_url
 LISTING_COLUMNS = (
     "key", "source", "url", "zone", "district", "barrio", "title", "price",
     "prev_price", "m2", "beds", "rental_type", "pets_status", "needs_review",
-    "hidden_reason",
+    "hidden_reason", "advertiser",
 )
 EVENT_COLUMNS = ("listing_key", "kind", "price", "prev_price", "silent")
 
@@ -105,8 +105,16 @@ class SupabaseStore:
         headers["Prefer"] = ("resolution=merge-duplicates,return=minimal" if upsert
                              else "return=minimal")
         for i in range(0, len(rows), self.CHUNK):
-            resp = self.http.post(f"{self.base}/{table}", json=rows[i:i + self.CHUNK],
-                                  headers=headers, timeout=60)
+            chunk = rows[i:i + self.CHUNK]
+            if table == "listings" and getattr(self, "sin_anunciante", False):
+                chunk = [{k: v for k, v in r.items() if k != "advertiser"} for r in chunk]
+            resp = self.http.post(f"{self.base}/{table}", json=chunk, headers=headers, timeout=60)
+            if table == "listings" and resp.status_code == 400 and "advertiser" in resp.text and not getattr(self, "sin_anunciante", False):
+                # la base todavia no tiene la columna advertiser: se guarda igual, sin ese dato
+                self.sin_anunciante = True
+                print("[store] falta la columna advertiser en listings: se guarda sin anunciante")
+                chunk = [{k: v for k, v in r.items() if k != "advertiser"} for r in chunk]
+                resp = self.http.post(f"{self.base}/{table}", json=chunk, headers=headers, timeout=60)
             self._check(resp, what)
 
     def touch(self, seen):

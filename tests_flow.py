@@ -885,3 +885,14 @@ class TestBuscaFueraDeBarcelona(unittest.TestCase):
         self.assertIsNone(f("Barcelona o Badalona"))
         self.assertIsNone(f("Poblenou, 2 hab"))
         self.assertIsNone(f(None))
+
+
+class TestAvisoMasLimpio(unittest.TestCase):
+    def test_sin_lineas_vacias_y_con_anunciante(self):
+        from notify import format_listing_message
+        base = dict(L(url="https://x.com/p"), rental_type="unknown", pets_status="unspecified", source="Fotocasa")
+        t = format_listing_message(base)
+        self.assertNotIn("Desconocido\n🐶", t); self.assertNotIn("No especificado", t)
+        self.assertNotIn("🏠 ⚠️", t)
+        t = format_listing_message(dict(base, advertiser="Pisos Pro", pets_status="allowed"))
+        self.assertIn("Fotocasa · anuncia: Pisos Pro", t); self.assertIn("Mascotas: Sí se aceptan", t)

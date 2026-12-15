@@ -243,3 +243,6 @@ grant select on public.newsletter_subscribers to service_role;
 -- Motivos del 👎 y avisos de estafa (kind = vote_reason). Para bases creadas antes de esto:
 alter table feedback drop constraint if exists feedback_kind_check;
 alter table feedback add constraint feedback_kind_check check (kind in ('text', 'vote_up', 'vote_down', 'vote_reason'));
+
+-- Nombre de quien anuncia (inmobiliaria o particular), para mostrarlo en el aviso:
+alter table listings add column if not exists advertiser text;

@@ -33,6 +33,7 @@ def _row(listing, key, prev_price=None):
         "pets_status": listing.get("pets_status"),
         "needs_review": bool(listing.get("needs_review")),
         "hidden_reason": listing.get("hidden_reason"),
+        "advertiser": (listing.get("advertiser") or None),
     }
     assert set(row) == set(LISTING_COLUMNS)
     return row

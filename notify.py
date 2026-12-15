@@ -86,10 +86,16 @@ def format_listing_message(listing: dict, kind: str = "new", prev_price=None, no
     lines = [header] + ([age] if age else []) + ["", f"📍 {html.escape(place)}", f"💰 {price_txt}", f"📐 {m2_txt}"]
     if beds:
         lines.append(f"🛏 {beds} hab.")
-    lines.append(f"🏠 {rental_type}")
-    pets_txt = _PETS_TXT.get(listing.get("pets_status", "unspecified"), "No especificado")
-    lines.append(f"🐶 Mascotas: {pets_txt}")
-    lines.append(f"🏢 {source}")
+    if listing.get("rental_type") in ("long_term", "short_term"):   # si no se sabe, no se muestra una linea vacia
+        lines.append(f"🏠 {rental_type}")
+    pets = listing.get("pets_status", "unspecified")
+    if pets in ("allowed", "rejected"):
+        lines.append(f"🐶 Mascotas: {_PETS_TXT[pets]}")
+    adv = (listing.get("advertiser") or "").strip()
+    if adv and adv.lower() != str(listing.get("source") or "").lower():
+        lines.append(f"🏢 {source} · anuncia: {html.escape(adv)}")
+    else:
+        lines.append(f"🏢 {source}")
     lines.append("")
     lines.append(f"🔗 {url}")
 
