@@ -13,7 +13,7 @@
     "error_since": null,
     "ever_nonzero": true,
     "last_nonzero": "2026-12-15T22:40:09.868552+00:00",
-    "zero_since": null
+    "zero_since": "2026-12-15T22:41:55.469793+00:00"
   },
   "Finques March": {
     "alerted_error": false,
@@ -36,7 +36,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-15T22:40:50.078897+00:00",
+    "last_nonzero": "2026-12-15T23:35:04.177897+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -44,7 +44,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-15T22:39:57.516718+00:00",
+    "last_nonzero": "2026-12-15T23:34:00.026399+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -68,7 +68,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-15T22:40:20.285404+00:00",
+    "last_nonzero": "2026-12-15T23:34:35.261782+00:00",
     "zero_since": null
   },
   "aProperties": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-15T22:40:06.793940+00:00",
+    "last_nonzero": "2026-12-15T23:34:27.903196+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -84,7 +84,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-15T22:40:59.803403+00:00",
+    "last_nonzero": "2026-12-15T23:35:12.741247+00:00",
     "zero_since": null
   }
 }
