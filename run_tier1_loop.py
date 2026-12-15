@@ -35,7 +35,8 @@ INTERVAL = int(os.environ.get("LOOP_INTERVAL_SECONDS", "150"))
 DURATION = int(os.environ.get("LOOP_DURATION_SECONDS", str(55 * 60)))
 FOTOCASA_EVERY = 4
 MIN_SLEEP = 20
-BOT_EVERY = int(os.environ.get("BOT_EVERY_SECONDS", "8"))  # el bot atiende mas seguido que el scraper
+BOT_EVERY = int(os.environ.get("BOT_EVERY_SECONDS", "1"))  # pausa entre pasadas del bot (la espera real es el long polling)
+BOT_POLL = int(os.environ.get("BOT_POLL_SECONDS", "20"))   # el bot espera hasta 20 s a que llegue algo y responde al instante
 SAFETY_MARGIN = 30  # no arrancar una iteracion si no hay tiempo de terminarla
 
 
@@ -121,8 +122,8 @@ def _make_bot():
         landing = os.environ.get("LANDING_URL", "")
         invite = mailer.send_invite if mailer.configured() else None
         confirm = mailer.send_waitlist_confirmation if mailer.configured() else None
-        return lambda quiet=False: run_once(db, tg, landing_url=landing, send_invite=invite, quiet=quiet,
-                                            send_confirmation=confirm)
+        return lambda quiet=False, poll=0: run_once(db, tg, landing_url=landing, send_invite=invite, quiet=quiet,
+                                                    send_confirmation=confirm, poll=poll)
     except Exception as e:
         print(f"[loop] no pude armar el bot: {e}")
         return None
@@ -153,7 +154,7 @@ def _start_bot_thread(bot, stop):
     def loop():
         while not stop.is_set():
             try:
-                bot(quiet=True)
+                bot(quiet=True, poll=BOT_POLL)
             except Exception as e:
                 print(f"[loop] el bot fallo: {e}")
             stop.wait(BOT_EVERY)

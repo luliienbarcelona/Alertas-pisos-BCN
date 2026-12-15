@@ -804,9 +804,9 @@ def handle_vote(db, tg, cb):
     tg.answer_callback(cb.get("id"), ("¡Gracias! Tus favoritos con link los ves con /utiles." if up else "¡Gracias por tu voto! Podés cambiarlo cuando quieras.") if me else "")
 
 
-def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None):
+def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None, poll=0):
     offset = int(db.kv_get("tg_offset") or 0)
-    updates = tg.get_updates(offset)
+    updates = tg.get_updates(offset, poll=poll) if poll else tg.get_updates(offset)
     for u in updates:
         try:
             handle_update(db, tg, u, admin_chat_id or os.environ.get("TELEGRAM_CHAT_ID"), landing_url, send_invite)
@@ -818,10 +818,10 @@ def process_updates(db, tg, admin_chat_id=None, landing_url="", send_invite=None
     return len(updates)
 
 
-def run_once(db, tg, landing_url="", send_invite=None, quiet=False, send_confirmation=None):
+def run_once(db, tg, landing_url="", send_invite=None, quiet=False, send_confirmation=None, poll=0):
     """Una pasada completa del bot: atiende mensajes y manda las encuestas que toquen."""
     from survey import send_surveys
-    n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite)
+    n = process_updates(db, tg, landing_url=landing_url, send_invite=send_invite, poll=poll)
     surveys = send_surveys(db, tg)
     signups = notify_new_signups(db, tg, os.environ.get("TELEGRAM_CHAT_ID"))
     confirmed = confirm_new_signups(db, send_confirmation)

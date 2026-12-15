@@ -63,10 +63,12 @@ class Telegram:
             return "retry"
         return "retry"
 
-    def get_updates(self, offset=0):
+    def get_updates(self, offset=0, poll=0):
+        """poll > 0: espera hasta `poll` segundos a que llegue algo (long polling): la respuesta es inmediata
+        apenas alguien toca un boton o escribe."""
         resp = self.http.get(self._url("getUpdates"),
-                             params={"offset": offset, "timeout": 0, "allowed_updates": '["message", "callback_query"]'},
-                             timeout=20)
+                             params={"offset": offset, "timeout": poll, "allowed_updates": '["message", "callback_query"]'},
+                             timeout=20 + poll)
         resp.raise_for_status()
         return resp.json().get("result", [])
 
