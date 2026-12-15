@@ -109,4 +109,5 @@ def alert_buttons(event_id, voted=None):
     """Botones de un aviso: 👍/👎 y, abajo, 🚩 para marcar un posible fraude. `voted` = "up", "dn" o "sc" marca el elegido."""
     return [[("✅ 👍 Útil" if voted == "up" else "👍 Útil", f"v:up:{event_id}"),
              ("✅ 👎 No me sirve" if voted == "dn" else "👎 No me sirve", f"v:dn:{event_id}")],
-            [("✅ 🚩 Marcado como estafa" if voted == "sc" else "🚩 Parece estafa", f"v:sc:{event_id}")]]
+            [("✉️ Escribirle", f"w:{event_id}"),
+             ("✅ 🚩 Marcado" if voted == "sc" else "🚩 Parece estafa", f"v:sc:{event_id}")]]

@@ -34,6 +34,7 @@ from notify import alert_buttons, format_listing_message
 HELP = (
     "Comandos:\n/pausar: dejar de recibir avisos\n/reanudar: volver a recibirlos\n"
     "/filtros: editar tus filtros (te mando tu link personal)\n/utiles: ver los pisos que marcaste 👍\n/descartados: ver los que marcaste 👎\n"
+    "/mimensaje: guardar tu mensaje para contactar (el botón ✉️ de cada aviso te lo trae)\n"
     "/sinvotar: pisos publicados ahora que encajan con tus filtros y todavía no votaste\n"
     "/feedback: contarme qué mejorarías (o escribime cualquier mensaje)\n"
     "/borrarme: borrar mi cuenta y mis datos\n/ayuda: este mensaje"
@@ -116,6 +117,8 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             return handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite)
         if (cb.get("data") or "").startswith("r:"):
             return handle_reason(db, tg, cb)
+        if (cb.get("data") or "").startswith("w:"):
+            return handle_contact(db, tg, cb)
         return handle_vote(db, tg, cb)
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
@@ -171,6 +174,20 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         reply(list_votes(db, me, True))
     elif cmd == "/descartados" and me:
         reply(list_votes(db, me, False))
+    elif cmd == "/mimensaje" and me:
+        if arg.lower() == "borrar":
+            db.kv_set(f"msg_{me['id']}", "")
+            reply("Listo, borré tu mensaje guardado.")
+        elif arg:
+            guardar_mensaje(db, me, arg)
+            reply("Guardado. Desde ahora, el botón ✉️ Escribirle de cada aviso te trae este mensaje listo para copiar. 🙌")
+        else:
+            db.kv_set(f"msgwait_{me['id']}", str(int(time.time())))
+            actual = db.kv_get(f"msg_{me['id']}")
+            reply("Escribí ahora el mensaje que querés mandarle a las inmobiliarias y lo guardo (sirve por 20 minutos). "
+                  "Los que más contestan son los que cuentan quién sos, qué trabajo tenés y cuándo podés visitar.\n\n"
+                  + (f"Tu mensaje actual:\n<code>{html.escape(actual)}</code>" if actual else
+                     "Te dejo uno de ejemplo para que lo adaptes:\n<code>" + html.escape(mensaje_ejemplo(me)) + "</code>"))
     elif cmd == "/sinvotar" and me:
         reply(list_unvoted(db, me))
     elif cmd == "/pausar" and me:
@@ -272,6 +289,9 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                 reply("Uso: /invitar <id> [etiqueta]")
                 return
             reply(do_invite(db, w, tag.strip() or None, landing_url, send_invite))
+    elif me and not text.startswith("/") and take_msg_wait(db, me):   # venia de /mimensaje
+        guardar_mensaje(db, me, text)
+        reply("Guardado. Desde ahora, el botón ✉️ Escribirle de cada aviso te trae este mensaje listo para copiar. 🙌")
     elif me and not text.startswith("/"):  # texto libre de una persona vinculada = feedback
         wait_link = take_reason_wait(db, me)
         if wait_link is not None:     # venia de elegir "Otro" en el motivo de un 👎
@@ -599,6 +619,54 @@ def registrar_estafa(db, tg, me, link, event_id, ya_guardado=False):
     if admin and hasattr(tg, "send"):
         tg.send(admin, f"🚩 {html.escape(me.get('name') or '')} marcó un posible fraude ({len(quienes)} persona(s)"
                        f"{', ya lo oculté para todas' if oculto else ''}):\n{html.escape(link)}", preview=False)
+
+
+MSG_WAIT_MIN = 20
+MSG_MAX = 900
+
+
+def mensaje_ejemplo(user):
+    nombre = (user.get("name") or "").split(" ")[0] or "[tu nombre]"
+    return (f"Hola, buenas! Soy {nombre}. Vi tu anuncio del piso y me interesa mucho. Busco alquilar a largo plazo, "
+            "[tu trabajo / situación] y puedo mandar la documentación que haga falta. Puedo visitarlo [días y horarios]. "
+            "¿Sigue disponible? Gracias!")
+
+
+def guardar_mensaje(db, user, text):
+    db.kv_set(f"msg_{user['id']}", text.strip()[:MSG_MAX])
+    db.kv_set(f"msgwait_{user['id']}", "")
+
+
+def take_msg_wait(db, user):
+    """True si esta persona toco /mimensaje hace poco y falta su texto."""
+    raw = db.kv_get(f"msgwait_{user['id']}")
+    if not raw:
+        return False
+    try:
+        return time.time() - int(raw) <= MSG_WAIT_MIN * 60
+    except ValueError:
+        return False
+
+
+def handle_contact(db, tg, cb):
+    """Boton ✉️ Escribirle: devuelve el mensaje guardado de la persona (o uno de ejemplo para que lo personalice)."""
+    msg = cb.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    me = db.user_by_chat(chat_id) if chat_id is not None else None
+    tg.answer_callback(cb.get("id"), "")
+    if not me:
+        return
+    link = re.search(r"https?://\S+", msg.get("text") or msg.get("caption") or "")
+    donde = f"\n\nPiso: {html.escape(link.group(0))}" if link else ""
+    guardado = db.kv_get(f"msg_{me['id']}")
+    if guardado:
+        tg.send(chat_id, "✉️ Tu mensaje, tocalo para copiarlo y pegalo en la web o el WhatsApp de la inmobiliaria:\n\n"
+                         f"<code>{html.escape(guardado)}</code>{donde}\n\nCambiarlo: /mimensaje", preview=False)
+    else:
+        tg.send(chat_id, "✉️ Todavía no guardaste tu mensaje. Te dejo uno de ejemplo, tocalo para copiarlo:\n\n"
+                         f"<code>{html.escape(mensaje_ejemplo(me))}</code>{donde}\n\n"
+                         "Los mensajes personalizados reciben más respuestas. Mandame /mimensaje, escribí el tuyo una vez "
+                         "y desde ahora este botón te lo trae listo.", preview=False)
 
 
 def take_reason_wait(db, user):

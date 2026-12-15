@@ -835,7 +835,7 @@ class TestBotonDeEstafa(unittest.TestCase):
         self._tap(db, t, 9)
         self.assertTrue(any("p1" in x for x in t.sent))
         self.assertIsNone(db.listings[0].get("hidden_reason"))
-        self.assertEqual(t.edits[-1][1][0][0].startswith("✅"), True)
+        self.assertEqual(t.edits[-1][1][1][0].startswith("✅"), True)
 
     def test_dos_personas_lo_ocultan_para_todas(self):
         db, t, a, b = self._setup()
@@ -896,3 +896,46 @@ class TestAvisoMasLimpio(unittest.TestCase):
         self.assertNotIn("🏠 ⚠️", t)
         t = format_listing_message(dict(base, advertiser="Pisos Pro", pets_status="allowed"))
         self.assertIn("Fotocasa · anuncia: Pisos Pro", t); self.assertIn("Mascotas: Sí se aceptan", t)
+
+
+class TestMensajeParaContactar(unittest.TestCase):
+    def _setup(self):
+        from db import MemoryDB
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, *a, **k): pass
+        db = MemoryDB(); u = db.add_user(name="Ana Pérez", filters={}); db.link_user(u["id"], 9, 0)
+        return db, T(), u
+
+    def _msg(self, db, t, text):
+        from telegram_link import handle_update
+        handle_update(db, t, {"message": {"chat": {"id": 9}, "text": text}}, "1", "https://l/")
+
+    def _boton(self, db, t):
+        from telegram_link import handle_update
+        m = {"chat": {"id": 9}, "message_id": 5, "text": "Piso\nhttps://x.com/p1"}
+        handle_update(db, t, {"callback_query": {"id": "1", "data": "w:0", "message": m}}, "1", "https://l/")
+
+    def test_sin_guardar_trae_ejemplo_y_con_guardado_trae_el_suyo(self):
+        db, t, u = self._setup()
+        self._boton(db, t)
+        self.assertIn("Todavía no guardaste", t.sent[-1]); self.assertIn("Soy Ana", t.sent[-1]); self.assertIn("x.com/p1", t.sent[-1])
+        self._msg(db, t, "/mimensaje")
+        self._msg(db, t, "Hola! Soy Ana, diseñadora, puedo visitar el jueves.")
+        self.assertIn("Guardado", t.sent[-1])
+        self._boton(db, t)
+        self.assertIn("diseñadora", t.sent[-1]); self.assertNotIn("Todavía", t.sent[-1])
+
+    def test_el_texto_despues_de_mimensaje_no_cuenta_como_feedback(self):
+        db, t, u = self._setup()
+        self._msg(db, t, "/mimensaje"); self._msg(db, t, "mi mensaje")
+        self.assertEqual([f for f in db.feedback if f["kind"] == "text"], [])
+
+    def test_mimensaje_con_texto_y_borrar(self):
+        db, t, u = self._setup()
+        self._msg(db, t, "/mimensaje Hola soy Ana")
+        self._boton(db, t); self.assertIn("Hola soy Ana", t.sent[-1])
+        self._msg(db, t, "/mimensaje borrar")
+        self._boton(db, t); self.assertIn("Todavía no guardaste", t.sent[-1])
