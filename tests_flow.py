@@ -939,3 +939,43 @@ class TestMensajeParaContactar(unittest.TestCase):
         self._boton(db, t); self.assertIn("Hola soy Ana", t.sent[-1])
         self._msg(db, t, "/mimensaje borrar")
         self._boton(db, t); self.assertIn("Todavía no guardaste", t.sent[-1])
+
+
+class TestResumenSemanalYSugerencias(unittest.TestCase):
+    def _db(self, filters):
+        from db import MemoryDB
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append(text); return "ok"
+            def answer_callback(s, *a, **k): pass
+            def edit_buttons(s, *a, **k): pass
+        db = MemoryDB(); u = db.add_user(name="Hugo", filters=filters); db.link_user(u["id"], 9, 0)
+        return db, T(), u
+
+    def test_semanal_solo_a_quien_tiene_pocos_y_una_vez_por_semana(self):
+        from datetime import datetime, timezone
+        from telegram_link import resumen_semanal
+        db, t, u = self._db({"max_price": 800, "min_beds": 2})
+        lunes = datetime(2026, 12, 14, 9, 30, tzinfo=timezone.utc)   # 10:30 en Madrid
+        act = [dict(L(url=f"https://a/{i}", price=1500, beds=1), first_seen_at=lunes.isoformat()) for i in range(5)]
+        self.assertEqual(resumen_semanal(db, t, db.users_basic(), activos=act, now=lunes), 1)
+        self.assertIn("Resumen de la semana", t.sent[-1])
+        self.assertEqual(resumen_semanal(db, t, db.users_basic(), activos=act, now=lunes), 0)      # no repite la semana
+        self.assertEqual(resumen_semanal(db, t, db.users_basic(), activos=act, now=lunes.replace(day=15)), 0)  # martes
+
+    def test_semanal_no_escribe_a_quien_ya_tiene_muchos(self):
+        from datetime import datetime, timezone
+        from telegram_link import resumen_semanal
+        db, t, u = self._db({})
+        lunes = datetime(2026, 12, 14, 9, 30, tzinfo=timezone.utc)
+        act = [dict(L(url=f"https://a/{i}"), first_seen_at=lunes.isoformat()) for i in range(6)]
+        self.assertEqual(resumen_semanal(db, t, db.users_basic(), activos=act, now=lunes), 0)
+
+    def test_sugiere_revisar_el_precio_a_la_segunda_vez(self):
+        from telegram_link import handle_update
+        db, t, u = self._db({"max_price": 900})
+        for i in (1, 2):
+            m = {"chat": {"id": 9}, "message_id": 5, "text": f"Piso\nhttps://x.com/p{i}"}
+            handle_update(db, t, {"callback_query": {"id": "1", "data": "r:p:0", "message": m}}, "1", "https://l/")
+        self.assertTrue(any("tu tope es 900" in x for x in t.sent))
+        self.assertEqual(sum("tu tope es" in x for x in t.sent), 1)

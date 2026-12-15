@@ -405,6 +405,58 @@ _RELAX = (("max_price", None, "subir el precio máximo o sacarlo"), ("min_m2", N
           ("districts", [], "sumar más distritos"))
 
 
+def _mejor_relajo(f, activos):
+    """(cuantos pisos entrarian, que aflojar) con el filtro que mas suma, o None."""
+    best = None
+    for k, empty, hint in _RELAX:
+        if f.get(k) in (None, [], ""):
+            continue
+        m = sum(1 for l in activos if matches({**f, k: empty}, l, "new"))
+        if best is None or m > best[0]:
+            best = (m, hint)
+    return best
+
+
+SEMANAL_MAX_ENCAJAN = 3     # solo se escribe a quien tiene pocos pisos: al resto no hace falta
+SEMANAL_DIA, SEMANAL_DESDE, SEMANAL_HASTA = 0, 10, 13    # lunes de 10 a 13 h (Madrid)
+
+
+def resumen_semanal(db, tg, users, activos=None, now=None):
+    """Lunes: a quien tiene pocos pisos que le encajen le cuenta cuantos entraron en la semana, cuantos hay hoy
+    y que filtro conviene aflojar, para que no se desanime."""
+    from zoneinfo import ZoneInfo
+    now = now or datetime.now(timezone.utc)
+    loc = now.astimezone(ZoneInfo("Europe/Madrid"))
+    if loc.weekday() != SEMANAL_DIA or not (SEMANAL_DESDE <= loc.hour < SEMANAL_HASTA):
+        return 0
+    semana = loc.strftime("%G-%V")
+    enviados = 0
+    for u in users:
+        if u.get("is_test") or u.get("telegram_chat_id") is None or u.get("status") != "active":
+            continue
+        if db.kv_get(f"semanal_{u['id']}") == semana:
+            continue
+        db.kv_set(f"semanal_{u['id']}", semana)
+        if activos is None:
+            activos = db.active_listings()
+        f = u.get("filters") or {}
+        mios = [l for l in activos if matches(f, l, "new")]
+        if len(mios) > SEMANAL_MAX_ENCAJAN:
+            continue
+        corte = now - timedelta(days=7)
+        nuevos = sum(1 for l in mios if l.get("first_seen_at") and _utc(l["first_seen_at"]) >= corte)
+        t = (f"📬 Resumen de la semana: entraron {nuevos} piso{'s' if nuevos != 1 else ''} nuevo{'s' if nuevos != 1 else ''} "
+             f"que encaja{'n' if nuevos != 1 else ''} con tus filtros y hoy hay {len(mios)} publicado{'s' if len(mios) != 1 else ''}. "
+             "Con filtros tan ajustados llegan pocos avisos, y eso es normal.")
+        best = _mejor_relajo(f, activos)
+        if best and best[0] > len(mios):
+            t += f"\n\nLo que más suma: {best[1]}. Con eso hoy serían {best[0]}."
+        t += "\n\nPodés cambiarlos con /filtros. Y seguís recibiendo cada piso nuevo apenas sale. 🙌"
+        tg.send(u["telegram_chat_id"], t, preview=False)
+        enviados += 1
+    return enviados
+
+
 def filters_changed_notice(db, tg, users, activos=None):
     """Si una persona cambio sus filtros (los edita en la web), le cuenta cuantos pisos publicados le encajan hoy
     y, si son muy pocos, que filtro conviene aflojar. La primera vez solo guarda como estaba (no avisa a nadie)."""
@@ -459,6 +511,10 @@ def housekeeping_throttled(db, tg, admin_chat, landing_url, send_invite, every=3
             filters_changed_notice(db, tg, users)
         except Exception as e:
             print(f"[link] aviso de filtros fallo: {type(e).__name__}: {e}")
+        try:
+            resumen_semanal(db, tg, db.users_basic())
+        except Exception as e:
+            print(f"[link] resumen semanal fallo: {type(e).__name__}: {e}")
         try:
             n = catchup.enviar_rezago(db, tg, db.users_basic(), sleep=time.sleep)
             if n:
@@ -583,6 +639,7 @@ def handle_reason(db, tg, cb):
         return
     try:
         db.add_feedback(me["id"], "vote_reason", message=f"{code}|{link}", event_id=int(m.group(2)))
+        sugerir_cambio_de_filtro(db, tg, me, code, chat_id)
     except Exception as e:   # por ejemplo si la base todavia no acepta este tipo de feedback: el boton igual responde
         print(f"[link] no pude guardar el motivo: {e}")
     if edit and msg.get("message_id") is not None:
@@ -619,6 +676,39 @@ def registrar_estafa(db, tg, me, link, event_id, ya_guardado=False):
     if admin and hasattr(tg, "send"):
         tg.send(admin, f"🚩 {html.escape(me.get('name') or '')} marcó un posible fraude ({len(quienes)} persona(s)"
                        f"{', ya lo oculté para todas' if oculto else ''}):\n{html.escape(link)}", preview=False)
+
+
+SUGERIR_DESDE = 2          # a la 2da vez que marca el mismo motivo se le propone revisar el filtro
+SUGERIR_CADA_DIAS = 7
+
+
+def sugerir_cambio_de_filtro(db, tg, me, code, chat_id):
+    """Si una persona marca varias veces el mismo motivo (zona, precio, tamaño) en sus 👎, le muestra ese filtro
+    tal como lo tiene y le propone revisarlo."""
+    if code not in ("z", "p", "t"):
+        return False
+    key = f"sugerido_{me['id']}_{code}"
+    ultimo = db.kv_get(key)
+    if ultimo and time.time() - int(ultimo) < SUGERIR_CADA_DIAS * 86400:
+        return False
+    if db.reason_count(me["id"], code) < SUGERIR_DESDE:
+        return False
+    f = me.get("filters") or {}
+    if code == "p":
+        mx, mn = f.get("max_price"), f.get("min_price")
+        hoy = (f"tu tope es {mx:.0f} €" if mx else "no tenés tope") + (f" y tu mínimo {mn:.0f} €" if mn else "")
+        t = f"Ya van {SUGERIR_DESDE} pisos que marcás con 👎 por el precio ({hoy}). Si querés afinarlo, escribí /filtros."
+    elif code == "t":
+        partes = [x for x in (f"{f['min_m2']:.0f} m² mínimo" if f.get("min_m2") else "", f"{f['min_beds']} hab. mínimo" if f.get("min_beds") else "") if x]
+        hoy = " y ".join(partes) or "sin mínimos"
+        t = f"Ya van {SUGERIR_DESDE} pisos que marcás con 👎 por el tamaño o las habitaciones ({hoy}). Si querés afinarlo, escribí /filtros."
+    else:
+        zonas = list(f.get("barrios") or []) + list(f.get("districts") or [])
+        hoy = (", ".join(zonas[:6]) + ("…" if len(zonas) > 6 else "")) if zonas else "toda Barcelona"
+        t = f"Ya van {SUGERIR_DESDE} pisos que marcás con 👎 por la zona (hoy buscás en: {html.escape(hoy)}). Si querés afinarlo, escribí /filtros."
+    tg.send(chat_id, t, preview=False)
+    db.kv_set(key, str(int(time.time())))
+    return True
 
 
 MSG_WAIT_MIN = 20

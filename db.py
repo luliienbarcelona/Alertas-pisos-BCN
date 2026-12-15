@@ -136,6 +136,12 @@ class SupabaseDB:
                 last[r["message"]] = r["kind"]
         return list(last.items())[::-1]   # [(url, kind)] los mas recientes primero
 
+    def reason_count(self, user_id, code):
+        """Cuantas veces esta persona marco ese motivo en un 👎."""
+        rows = self._req("GET", "feedback", {"select": "id", "user_id": f"eq.{user_id}", "kind": "eq.vote_reason",
+                                             "message": f"like.{code}|*"})
+        return len(rows)
+
     def scam_reporters(self, url):
         """Ids de las personas que marcaron ese piso como estafa."""
         rows = self._req("GET", "feedback", {"select": "user_id", "kind": "eq.vote_reason", "message": f"eq.e|{url}"})
@@ -387,6 +393,10 @@ class MemoryDB:
             if f["user_id"] == user_id and f["kind"] in ("vote_up", "vote_down") and f.get("message"):
                 last[f["message"]] = f["kind"]
         return list(last.items())[::-1]
+
+    def reason_count(self, user_id, code):
+        return sum(1 for f in self.feedback if f["user_id"] == user_id and f["kind"] == "vote_reason"
+                   and str(f.get("message") or "").startswith(f"{code}|"))
 
     def scam_reporters(self, url):
         return {f["user_id"] for f in self.feedback if f["kind"] == "vote_reason" and f.get("message") == f"e|{url}"}
