@@ -129,6 +129,19 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     cmd = cmd.split("@")[0].lower()
     arg = arg.strip()
 
+    # La admin contesta un feedback tocando "Responder" sobre el mensaje "💬 Feedback de X (#id)": le llega a esa persona.
+    citado = ((msg.get("reply_to_message") or {}).get("text") or "")
+    if admin_chat_id and str(chat_id) == str(admin_chat_id) and not text.startswith("/"):
+        m = re.search(r"Feedback de .*\(#(\d+)\)", citado)
+        if m:
+            dest = next((u for u in db.users_basic() if u["id"] == int(m.group(1))), None)
+            if dest and dest.get("telegram_chat_id") is not None:
+                tg.send(dest["telegram_chat_id"], f"💬 Respuesta de Luli:\n{html.escape(text)}", preview=False)
+                tg.send(chat_id, f"✅ Se lo mandé a {html.escape(dest.get('name') or '?')} (#{dest['id']}).", preview=False)
+            else:
+                tg.send(chat_id, "No pude mandárselo: esa persona no tiene Telegram conectado.", preview=False)
+            return
+
     def reply(t):
         # Telegram rechaza mensajes de mas de 4096 caracteres: se manda en partes, cortando por lineas.
         parts, cur = [], ""
@@ -199,7 +212,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/feedback" and me:
         if arg:
             save_feedback(db, tg, me, arg, admin_chat_id)
-            reply("¡Gracias! Me llegó tu mensaje. 🙌")
+            reply("¡Gracias! Me llegó tu mensaje. Lo leo yo y, si hace falta, te respondo por acá mismo. 🙌")
         else:
             reply("Escribime tu opinión después del comando, o directamente como mensaje común.")
     elif cmd == "/borrarme" and me:
@@ -299,7 +312,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             reply("¡Gracias por contarme! Lo tengo en cuenta. 🙌")
         else:
             save_feedback(db, tg, me, text, admin_chat_id)
-            reply("¡Gracias! Me llegó tu mensaje. 🙌")
+            reply("¡Gracias! Me llegó tu mensaje. Lo leo yo y, si hace falta, te respondo por acá mismo. 🙌")
     else:
         reply("No entendí. " + HELP)
 

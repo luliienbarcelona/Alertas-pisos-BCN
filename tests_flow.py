@@ -979,3 +979,32 @@ class TestResumenSemanalYSugerencias(unittest.TestCase):
             handle_update(db, t, {"callback_query": {"id": "1", "data": "r:p:0", "message": m}}, "1", "https://l/")
         self.assertTrue(any("tu tope es 900" in x for x in t.sent))
         self.assertEqual(sum("tu tope es" in x for x in t.sent), 1)
+
+
+class TestResponderFeedback(unittest.TestCase):
+    def test_la_admin_responde_y_le_llega_a_la_persona(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append((chat, text)); return "ok"
+        db = MemoryDB(); u = db.add_user(name="Pablo", filters={}); db.link_user(u["id"], 55, 0)
+        t = T()
+        upd = {"message": {"chat": {"id": 1}, "text": "Te respondo acá!",
+                           "reply_to_message": {"text": f"💬 Feedback de Pablo (#{u['id']}):\nY a donde me responden?"}}}
+        handle_update(db, t, upd, "1", "https://l/")
+        self.assertEqual(t.sent[0][0], 55); self.assertIn("Respuesta de Luli", t.sent[0][1])
+        self.assertIn("Te respondo acá!", t.sent[0][1]); self.assertEqual(t.sent[1][0], 1)
+
+    def test_otra_persona_no_puede_usarlo(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append((chat, text)); return "ok"
+        db = MemoryDB(); u = db.add_user(name="Pablo", filters={}); db.link_user(u["id"], 55, 0)
+        v = db.add_user(name="Otra", filters={}); db.link_user(v["id"], 66, 0)
+        t = T()
+        upd = {"message": {"chat": {"id": 66}, "text": "hola", "reply_to_message": {"text": f"Feedback de Pablo (#{u['id']}):"}}}
+        handle_update(db, t, upd, "1", "https://l/")
+        self.assertNotIn(55, [c for c, _ in t.sent])
