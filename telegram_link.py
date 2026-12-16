@@ -136,8 +136,12 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
         if m:
             dest = next((u for u in db.users_basic() if u["id"] == int(m.group(1))), None)
             if dest and dest.get("telegram_chat_id") is not None:
-                tg.send(dest["telegram_chat_id"], f"💬 Respuesta de Luli:\n{html.escape(text)}", preview=False)
-                tg.send(chat_id, f"✅ Se lo mandé a {html.escape(dest.get('name') or '?')} (#{dest['id']}).", preview=False)
+                res = tg.send(dest["telegram_chat_id"], f"💬 Respuesta de Luli:\n{html.escape(text)}", preview=False)
+                if res == "ok":    # Telegram confirmo la entrega: solo entonces se dice que llego
+                    tg.send(chat_id, f"✅ Se lo mandé a {html.escape(dest.get('name') or '?')} (#{dest['id']}).", preview=False)
+                else:
+                    tg.send(chat_id, f"⚠️ No pude entregárselo a {html.escape(dest.get('name') or '?')} "
+                                     f"({'bloqueó el bot' if res == 'blocked' else 'error de Telegram, probá de nuevo'}).", preview=False)
             else:
                 tg.send(chat_id, "No pude mandárselo: esa persona no tiene Telegram conectado.", preview=False)
             return
