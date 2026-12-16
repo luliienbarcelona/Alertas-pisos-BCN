@@ -577,11 +577,14 @@ def handle_invite_button(db, tg, cb, admin_chat_id, landing_url, send_invite):
 
 
 def save_feedback(db, tg, user, text, admin_chat_id):
-    text = text[:2000]
+    text = text[:6000]     # Telegram permite 4096 por mensaje: un feedback largo llega a la persona admin en partes
     db.add_feedback(user["id"], "text", message=text)
     if admin_chat_id:
-        tg.send(admin_chat_id, f"💬 Feedback de {html.escape(user.get('name') or '?')} (#{user['id']}):\n"
-                               f"{html.escape(text)}")
+        cuerpo = html.escape(text)
+        partes = [cuerpo[i:i + 3500] for i in range(0, len(cuerpo), 3500)] or [""]
+        for n, parte in enumerate(partes):
+            cab = f"💬 Feedback de {html.escape(user.get('name') or '?')} (#{user['id']}):\n" if n == 0 else "(sigue)\n"
+            tg.send(admin_chat_id, cab + parte)
 
 
 def nudge_filters(db, tg, user, chat_id):
