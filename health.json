@@ -28,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T06:41:45.252797+00:00",
+    "last_nonzero": "2026-12-18T07:36:05.048602+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -36,7 +36,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T06:42:10.600014+00:00",
+    "last_nonzero": "2026-12-18T07:36:29.945136+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -44,7 +44,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T06:41:27.070166+00:00",
+    "last_nonzero": "2026-12-18T07:35:45.920981+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T06:41:35.376590+00:00",
+    "last_nonzero": "2026-12-18T07:35:54.439089+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -84,7 +84,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T06:42:18.843816+00:00",
+    "last_nonzero": "2026-12-18T07:36:38.164435+00:00",
     "zero_since": null
   }
 }
