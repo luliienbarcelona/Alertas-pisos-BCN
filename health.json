@@ -1,34 +1,26 @@
 {
   "Finques Bou": {
     "alerted_error": false,
-    "alerted_zero": true,
+    "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": false,
     "last_nonzero": null,
-    "zero_since": "2026-12-04T16:50:17.031156+00:00"
+    "zero_since": "2026-12-18T21:24:30.699045+00:00"
   },
   "Finques Grau": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:20:24.281880+00:00",
+    "last_nonzero": "2026-12-18T22:15:04.172003+00:00",
     "zero_since": null
-  },
-  "Finques March": {
-    "alerted_error": false,
-    "alerted_zero": false,
-    "error_since": null,
-    "ever_nonzero": false,
-    "last_nonzero": null,
-    "zero_since": "2026-12-04T16:50:14.094882+00:00"
   },
   "Finques Teixidor": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:20:38.987290+00:00",
+    "last_nonzero": "2026-12-18T22:15:19.283081+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -36,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:21:07.992654+00:00",
+    "last_nonzero": "2026-12-18T22:15:44.870994+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -44,31 +36,31 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:20:10.326288+00:00",
+    "last_nonzero": "2026-12-18T22:14:50.393787+00:00",
     "zero_since": null
   },
   "Monapart": {
     "alerted_error": false,
-    "alerted_zero": true,
+    "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": false,
     "last_nonzero": null,
-    "zero_since": "2026-12-04T16:50:48.708583+00:00"
+    "zero_since": "2026-12-18T21:24:55.863031+00:00"
   },
   "Selekta Properties": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
-    "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T20:28:10.783393+00:00",
-    "zero_since": "2026-12-18T20:30:37.835405+00:00"
+    "ever_nonzero": false,
+    "last_nonzero": null,
+    "zero_since": "2026-12-18T21:24:47.319793+00:00"
   },
   "ShBarcelona": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:20:34.176457+00:00",
+    "last_nonzero": "2026-12-18T22:15:16.340720+00:00",
     "zero_since": null
   },
   "aProperties": {
@@ -76,7 +68,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:20:21.111473+00:00",
+    "last_nonzero": "2026-12-18T22:15:01.175512+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -84,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-18T21:21:17.103635+00:00",
+    "last_nonzero": "2026-12-18T22:15:53.048738+00:00",
     "zero_since": null
   }
 }
