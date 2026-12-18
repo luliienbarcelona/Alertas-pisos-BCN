@@ -540,6 +540,10 @@ class TestAnuncio(unittest.TestCase):
 
 class TestCupoAutomatico(unittest.TestCase):
     def setUp(self):
+        import telegram_link
+        self._auto = telegram_link.AUTO_INVITAR
+        telegram_link.AUTO_INVITAR = True      # estos tests prueban la invitacion automatica, que hoy esta apagada por defecto
+        self.addCleanup(setattr, telegram_link, "AUTO_INVITAR", self._auto)
         from datetime import datetime, timezone, timedelta
         self.now = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
         self.old = (self.now - timedelta(hours=60)).isoformat()
@@ -1008,3 +1012,19 @@ class TestResponderFeedback(unittest.TestCase):
         upd = {"message": {"chat": {"id": 66}, "text": "hola", "reply_to_message": {"text": f"Feedback de Pablo (#{u['id']}):"}}}
         handle_update(db, t, upd, "1", "https://l/")
         self.assertNotIn(55, [c for c, _ in t.sent])
+
+
+class TestBetaCerrada(unittest.TestCase):
+    def test_la_lista_de_espera_no_se_invita_sola(self):
+        import telegram_link
+        from datetime import datetime, timezone
+        from telegram_link import housekeeping
+        self.assertFalse(telegram_link.AUTO_INVITAR)
+        db = MemoryDB(); tg = FakeTG()
+        db.kv_set("cupo_max", 50)
+        db.add_user(status="active", telegram_chat_id=1)
+        db.add_waitlist("Nueva", "n@x.com") if hasattr(db, "add_waitlist") else None
+        enviados = []
+        housekeeping(db, tg, "99", "https://l/", lambda to, name, link: enviados.append(to),
+                     now=datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc))
+        self.assertEqual(enviados, [])

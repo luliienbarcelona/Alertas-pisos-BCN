@@ -360,6 +360,10 @@ def cupo_estado(db):
     return cap, ocupados, users
 
 
+# Beta cerrada (dic 2026): la lista de espera NO se invita sola. Las invitaciones se hacen a mano con /invitar o el boton Invitar.
+AUTO_INVITAR = os.environ.get("AUTO_INVITAR", "0") == "1"
+
+
 def housekeeping(db, tg, admin_chat, landing_url, send_invite, now=None):
     """Cada tanto: (1) pausa cuentas invitadas que no conectaron Telegram en 48 h, lo que libera su cupo;
     (2) si hay cupo libre, invita a la siguiente persona de la lista de espera. Avisa a la admin de todo."""
@@ -378,7 +382,7 @@ def housekeeping(db, tg, admin_chat, landing_url, send_invite, now=None):
                             f"(se libera su cupo): {html.escape(', '.join(paused))}")
     invited = 0
     libres = cap - ocupados
-    if libres > 0 and send_invite and landing_url:
+    if AUTO_INVITAR and libres > 0 and send_invite and landing_url:
         avisadas = set((db.kv_get("fuera_bcn_avisadas") or "").split())
         for w in db.waitlist_pending(limit=libres + 20):
             if invited >= libres:
