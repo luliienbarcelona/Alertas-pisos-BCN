@@ -269,3 +269,16 @@ class TestGemelos(unittest.TestCase):
         self.assertFalse(is_twin(a, dict(a)))                                # misma fuente: no es gemelo
         self.assertFalse(is_twin(a, dict(b, m2=None)))                       # sin m2 no se puede asegurar
         self.assertFalse(is_twin(dict(a, barrio="El Guinardó"), dict(b, barrio="El Carmel", beds=2)))  # dos barrios distintos
+
+
+class TestSlugFalso(unittest.TestCase):
+    def test_huella_de_fotocasa(self):
+        from scam_pattern import slug_sospechoso
+        base = "https://www.fotocasa.es/es/alquiler/vivienda/barcelona-capital/%s/191724828/d"
+        falso = {"url": base % "aire-acondicionado-parking-ascensor-patio-amueblado-television-se-aceptan-mascotas-internet", "price": 415, "m2": 39}
+        self.assertTrue(slug_sospechoso(falso))
+        real = dict(falso, price=900)
+        self.assertFalse(slug_sospechoso(real))
+        self.assertTrue(slug_sospechoso(real, {slug_ for slug_ in [__import__("scam_pattern").slug(falso["url"])]}) is False)
+        otro = {"url": base % "ascensor", "price": 300, "m2": 40}
+        self.assertFalse(slug_sospechoso(otro))

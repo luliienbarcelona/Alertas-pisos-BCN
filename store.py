@@ -44,7 +44,7 @@ class FileStore:
 
     def fetch_known(self):
         return {k: {"price": v.get("price"), "source": v.get("source"), "barrio": v.get("barrio"),
-                    "m2": v.get("m2"), "beds": v.get("beds"), "hidden_reason": v.get("hidden_reason")}
+                    "m2": v.get("m2"), "beds": v.get("beds"), "hidden_reason": v.get("hidden_reason"), "url": v.get("url")}
                 for k, v in self.data["listings"].items()}
 
     def touch(self, seen):
@@ -86,7 +86,7 @@ class SupabaseStore:
         while True:
             resp = self.http.get(
                 f"{self.base}/listings",
-                params={"select": "key,price,source,barrio,m2,beds,hidden_reason", "order": "key"},
+                params={"select": "key,price,source,barrio,m2,beds,hidden_reason,url", "order": "key"},
                 headers={**self.headers, "Range-Unit": "items",
                          "Range": f"{start}-{start + self.PAGE - 1}"},
                 timeout=30,
@@ -95,7 +95,7 @@ class SupabaseStore:
             page = resp.json()
             for r in page:
                 known[r["key"]] = {"price": r.get("price"), "source": r.get("source"), "barrio": r.get("barrio"),
-                                   "m2": r.get("m2"), "beds": r.get("beds"), "hidden_reason": r.get("hidden_reason")}
+                                   "m2": r.get("m2"), "beds": r.get("beds"), "hidden_reason": r.get("hidden_reason"), "url": r.get("url")}
             if len(page) < self.PAGE:
                 return known
             start += self.PAGE
