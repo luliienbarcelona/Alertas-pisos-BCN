@@ -12,15 +12,15 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T08:54:12.045252+00:00",
-    "zero_since": "2026-12-27T08:55:50.101276+00:00"
+    "last_nonzero": "2026-12-27T10:42:19.572271+00:00",
+    "zero_since": null
   },
   "Finques Teixidor": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:48:26.599189+00:00",
+    "last_nonzero": "2026-12-27T10:42:33.881809+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -28,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:48:52.431272+00:00",
+    "last_nonzero": "2026-12-27T10:43:03.894384+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -36,7 +36,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:47:47.264285+00:00",
+    "last_nonzero": "2026-12-27T10:42:06.299568+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -52,15 +52,15 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T08:02:09.487229+00:00",
-    "zero_since": "2026-12-27T08:04:45.951505+00:00"
+    "last_nonzero": "2026-12-27T09:50:10.591436+00:00",
+    "zero_since": "2026-12-27T09:52:37.254765+00:00"
   },
   "ShBarcelona": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:48:22.750318+00:00",
+    "last_nonzero": "2026-12-27T10:42:28.389230+00:00",
     "zero_since": null
   },
   "aProperties": {
@@ -68,7 +68,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:47:55.849264+00:00",
+    "last_nonzero": "2026-12-27T10:42:16.385312+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-27T09:49:00.125541+00:00",
+    "last_nonzero": "2026-12-27T10:43:11.434933+00:00",
     "zero_since": null
   }
 }
