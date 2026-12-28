@@ -113,7 +113,8 @@ def responder_texto(db, tg, user, chat_id, text, admin_chat_id):
 def resultados(db):
     """Texto resumen para la admin: cuantas contestaron y como."""
     from collections import Counter
-    activos = db.active_users()
+    tests = {u["id"] for u in db.users_basic() if u.get("is_test")}
+    activos = [u for u in db.active_users() if u["id"] not in tests]   # las cuentas de prueba no cuentan
     enviadas = hechas = 0
     cont = {c[2]: Counter() for c in CERRADAS}
     for u in activos:

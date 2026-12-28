@@ -1064,3 +1064,6 @@ class TestEncuesta(unittest.TestCase):
         self.assertFalse([x for x in t.sent[n:] if x[0] == 55])
         handle_update(db, t, {"message": {"chat": {"id": 1}, "text": "/encuesta resultados"}}, "1", "https://l/")
         self.assertIn("completaron 1", t.sent[-1][1])
+        db.users[u["id"]]["is_test"] = True    # una cuenta de prueba no cuenta en los resultados
+        handle_update(db, t, {"message": {"chat": {"id": 1}, "text": "/encuesta resultados"}}, "1", "https://l/")
+        self.assertIn("enviada a 0, completaron 0", t.sent[-1][1])
