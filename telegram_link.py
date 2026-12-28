@@ -119,6 +119,9 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
             return handle_reason(db, tg, cb)
         if (cb.get("data") or "").startswith("w:"):
             return handle_contact(db, tg, cb)
+        if (cb.get("data") or "").startswith("q:"):
+            import encuesta
+            return encuesta.responder_boton(db, tg, cb)
         return handle_vote(db, tg, cb)
     msg = update.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
@@ -222,7 +225,7 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
     elif cmd == "/borrarme" and me:
         db.delete_user(me["id"])
         reply("Listo, borré tu cuenta y tus datos.")
-    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba", "/anunciar", "/cupo") and str(chat_id) == str(admin_chat_id):
+    elif cmd in ("/pendientes", "/invitar", "/stats", "/borrar", "/usuarios", "/reset", "/prueba", "/anunciar", "/cupo", "/encuesta") and str(chat_id) == str(admin_chat_id):
         if cmd == "/stats":
             st = db.stats()
             st = {**st, **db.feedback_summary()}
@@ -266,6 +269,26 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                   + ("Invitación automática desactivada (cupo 0)." if cap == 0 else
                      "Cuando hay cupo libre invito solo a la siguiente de la lista.")
                   + "\nPara cambiar el cupo: /cupo 25")
+        elif cmd == "/encuesta":
+            import encuesta
+            if arg.lower() == "confirmar":
+                sent = failed = 0
+                for u in db.active_users():
+                    full = db.user_by_chat(u["telegram_chat_id"]) or u
+                    if str(db.kv_get(f"enc_{u['id']}") or "") in ("hecha",):
+                        continue
+                    ok = encuesta.empezar(db, tg, dict(u, name=full.get("name")))
+                    sent += ok
+                    failed += (not ok)
+                reply(f"Encuesta enviada a {sent} persona(s)" + (f"; {failed} no la recibieron." if failed else ".")
+                      + "\nVer avance: /encuesta resultados. Las respuestas abiertas te llegan como feedback y las podés contestar con Responder.")
+            elif arg.lower() == "resultados":
+                reply(encuesta.resultados(db))
+            else:
+                n = len(db.active_users())
+                reply(f"Mandaría una encuesta de {encuesta.TOTAL} preguntas (5 con botones, 2 abiertas: describir la herramienta en una frase "
+                      f"y qué agregarías o cambiarías) a {n} persona(s) activas. A quien ya la completó no se la repito.\n"
+                      "Para mandarla: /encuesta confirmar")
         elif cmd == "/anunciar":
             if arg.lower() == "confirmar":
                 draft = db.kv_get("anuncio_borrador")
@@ -306,6 +329,8 @@ def handle_update(db, tg, update, admin_chat_id, landing_url, send_invite=None):
                 reply("Uso: /invitar <id> [etiqueta]")
                 return
             reply(do_invite(db, w, tag.strip() or None, landing_url, send_invite))
+    elif me and not text.startswith("/") and __import__("encuesta").espera_texto(db, me):   # respuesta abierta de la encuesta
+        __import__("encuesta").responder_texto(db, tg, me, chat_id, text, admin_chat_id)
     elif me and not text.startswith("/") and take_msg_wait(db, me):   # venia de /mimensaje
         guardar_mensaje(db, me, text)
         reply("Guardado. Desde ahora, el botón ✉️ Escribirle de cada aviso te trae este mensaje listo para copiar. 🙌")

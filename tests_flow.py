@@ -1028,3 +1028,39 @@ class TestBetaCerrada(unittest.TestCase):
         housekeeping(db, tg, "99", "https://l/", lambda to, name, link: enviados.append(to),
                      now=datetime(2026, 12, 18, 9, 0, tzinfo=timezone.utc))
         self.assertEqual(enviados, [])
+
+
+class TestEncuesta(unittest.TestCase):
+    def test_flujo_completo(self):
+        from db import MemoryDB
+        from telegram_link import handle_update
+        import encuesta
+        class T:
+            def __init__(s): s.sent = []
+            def send(s, chat, text, **k): s.sent.append((chat, text, k.get("buttons"))); return "ok"
+            def answer_callback(s, *a, **k): pass
+        db = MemoryDB(); u = db.add_user(name="Ana Perez", filters={}); db.link_user(u["id"], 55, 0)
+        t = T()
+        handle_update(db, t, {"message": {"chat": {"id": 1}, "text": "/encuesta confirmar"}}, "1", "https://l/")
+        self.assertIn("lanzamos la beta", t.sent[-2][1]) if len(t.sent) > 1 else None
+        envio = [x for x in t.sent if x[0] == 55][0]
+        self.assertIn("1/7", envio[1]); self.assertIn("Ana", envio[1])
+        for qn, code in [(1, "4"), (2, "b"), (3, "c"), (4, "a"), (5, "a")]:
+            handle_update(db, t, {"callback_query": {"id": "c", "data": f"q:{qn}:{code}", "message": {"chat": {"id": 55}}}}, "1", "https://l/")
+        self.assertIn("6/7", [x for x in t.sent if x[0] == 55][-1][1])
+        # tocar de nuevo una pregunta vieja no suma
+        handle_update(db, t, {"callback_query": {"id": "c", "data": "q:1:5", "message": {"chat": {"id": 55}}}}, "1", "https://l/")
+        handle_update(db, t, {"message": {"chat": {"id": 55}, "text": "Una app que me avisa de pisos reales"}}, "1", "https://l/")
+        self.assertIn("7/7", [x for x in t.sent if x[0] == 55][-1][1])
+        handle_update(db, t, {"message": {"chat": {"id": 55}, "text": "Que avise de pisos en venta"}}, "1", "https://l/")
+        self.assertIn("gracias", [x for x in t.sent if x[0] == 55][-1][1].lower())
+        admin = [x[1] for x in t.sent if x[0] == "1" or x[0] == 1]
+        self.assertTrue(any("Feedback de Ana Perez" in a and "pisos en venta" in a for a in admin))
+        self.assertEqual(db.kv_get(f"enc_{u['id']}"), "hecha")
+        self.assertIn("util=4", db.kv_get(f"encres_{u['id']}"))
+        # no se la repite a quien ya la hizo
+        n = len(t.sent)
+        handle_update(db, t, {"message": {"chat": {"id": 1}, "text": "/encuesta confirmar"}}, "1", "https://l/")
+        self.assertFalse([x for x in t.sent[n:] if x[0] == 55])
+        handle_update(db, t, {"message": {"chat": {"id": 1}, "text": "/encuesta resultados"}}, "1", "https://l/")
+        self.assertIn("completaron 1", t.sent[-1][1])
