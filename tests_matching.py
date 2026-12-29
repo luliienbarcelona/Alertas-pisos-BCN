@@ -282,3 +282,13 @@ class TestSlugFalso(unittest.TestCase):
         self.assertTrue(slug_sospechoso(real, {slug_ for slug_ in [__import__("scam_pattern").slug(falso["url"])]}) is False)
         otro = {"url": base % "ascensor", "price": 300, "m2": 40}
         self.assertFalse(slug_sospechoso(otro))
+
+
+class TestMascotasSinNombrarlas(unittest.TestCase):
+    def test_no_se_aceptan_animales(self):
+        from quality import enrich_listing
+        for frase in ("Piso luminoso. No se aceptan animales.", "No se permiten mascotas", "Sin animales"):
+            l = enrich_listing({"title": "Piso", "snippet": frase, "url": "https://x.es/1"})
+            self.assertEqual(l["pets_status"], "rejected", frase)
+        l = enrich_listing({"title": "Piso", "snippet": "Se aceptan mascotas", "url": "https://x.es/2"})
+        self.assertNotEqual(l["pets_status"], "rejected")

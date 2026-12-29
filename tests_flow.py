@@ -673,7 +673,7 @@ class TestMotivoDelPulgarAbajo(unittest.TestCase):
         handle_update(db, t, {"callback_query": {"id": "1", "data": "v:dn:3", "message": msg}}, "1", "https://l/")
         text, buttons = t.sent[0]
         self.assertIn("https://x.com/p1", text)
-        self.assertEqual(len(buttons), 9)                      # 8 motivos + Omitir
+        self.assertEqual(len(buttons), 10)
         self.assertEqual(buttons[0][0][1], "r:z:3")
         q = {"chat": {"id": 9}, "message_id": 6, "text": text}
         handle_update(db, t, {"callback_query": {"id": "2", "data": "r:z:3", "message": q}}, "1", "https://l/")

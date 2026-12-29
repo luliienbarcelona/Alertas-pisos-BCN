@@ -653,6 +653,7 @@ REASONS = {
     "n": ("🚫 No es un alquiler normal (habitación, temporada, local...)", "no es alquiler normal"),
     "d": ("🔁 Ya lo había visto", "repetido"),
     "g": ("👎 No me gusta (fotos, estado, estilo)", "no me gusta"),
+    "u": ("⛔ Ya no está disponible", "no disponible"),
     "e": ("🚩 Parece estafa o anuncio falso", "estafa"),
     "o": ("✍️ Otro (te escribo)", "otro"),
 }
@@ -695,6 +696,13 @@ def handle_reason(db, tg, cb):
         edit(chat_id, msg["message_id"], [[("✅ " + REASONS[code][0], "r:done:0")]])
     if code == "e" and link:
         registrar_estafa(db, tg, me, link, int(m.group(2)), ya_guardado=True)
+    if code == "u" and link:
+        try:   # se comprueba en vivo: si de verdad esta caido, deja de mandarse y de entrar a los resumenes
+            from catchup import disponible
+            if disponible(link) is False:
+                db.hide_by_url(link, "unavailable")
+        except Exception as e:
+            print(f"[link] no pude comprobar si seguia disponible: {e}")
     if code == "o":
         db.kv_set(f"reason_wait_{me['id']}", f"{int(time.time())}|{link}")
         tg.send(chat_id, "Dale, escribime en un mensaje qué pasó con este piso. ✍️", preview=False)

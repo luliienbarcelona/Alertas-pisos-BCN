@@ -28,6 +28,11 @@ PETS_REJECT_KEYWORDS = [
     "sin mascotas", "prohibido mascotas", "no pets", "pets not allowed",
     "no animales", "sense mascotes", "no es permeten mascotes",
     "not allowed pets",
+    # "no se aceptan animales" y variantes (feedback de Nathaly): el anuncio lo dice sin nombrar mascotas
+    "no se aceptan animales", "no se aceptan mascotas", "no se permiten animales", "no se permiten mascotas",
+    "no se permite animales", "no se permite mascotas", "no se admiten animales", "no admite animales",
+    "no acepta mascotas", "no acepta animales", "no aceptan mascotas", "no aceptan animales",
+    "sin animales", "no se aceptan perros", "no perros", "no se permiten perros",
     # catalan (el apostrofo tipografico se normaliza en filters.py)
     "no s'admeten mascotes", "no s'accepten mascotes", "no admet mascotes",
     "no mascotes", "prohibit mascotes", "no animals", "no s'admeten animals",
