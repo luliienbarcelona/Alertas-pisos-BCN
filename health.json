@@ -13,14 +13,14 @@
     "error_since": null,
     "ever_nonzero": true,
     "last_nonzero": "2026-12-29T08:52:37.227690+00:00",
-    "zero_since": null
+    "zero_since": "2026-12-29T08:54:18.402965+00:00"
   },
   "Finques Teixidor": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:52:50.136718+00:00",
+    "last_nonzero": "2026-12-29T09:46:50.499055+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -28,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:53:18.797757+00:00",
+    "last_nonzero": "2026-12-29T09:47:17.103200+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -36,7 +36,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:52:25.324119+00:00",
+    "last_nonzero": "2026-12-29T09:46:10.951943+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -60,7 +60,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:52:46.732644+00:00",
+    "last_nonzero": "2026-12-29T09:46:46.989672+00:00",
     "zero_since": null
   },
   "aProperties": {
@@ -68,7 +68,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:52:34.024498+00:00",
+    "last_nonzero": "2026-12-29T09:46:19.855802+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2026-12-29T08:53:27.470158+00:00",
+    "last_nonzero": "2026-12-29T09:47:24.314212+00:00",
     "zero_since": null
   }
 }
