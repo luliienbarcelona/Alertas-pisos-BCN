@@ -12,15 +12,15 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T22:47:53.458057+00:00",
-    "zero_since": "2027-01-01T22:49:43.435572+00:00"
+    "last_nonzero": "2027-01-02T00:35:44.388695+00:00",
+    "zero_since": null
   },
   "Finques Teixidor": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T23:42:11.107141+00:00",
+    "last_nonzero": "2027-01-02T00:35:56.843839+00:00",
     "zero_since": null
   },
   "Fotocasa": {
@@ -28,7 +28,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T23:42:36.240421+00:00",
+    "last_nonzero": "2027-01-02T00:36:24.704069+00:00",
     "zero_since": null
   },
   "Loca Barcelona": {
@@ -36,7 +36,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T23:41:33.069288+00:00",
+    "last_nonzero": "2027-01-02T00:35:31.700542+00:00",
     "zero_since": null
   },
   "Monapart": {
@@ -52,23 +52,23 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T21:55:49.741754+00:00",
-    "zero_since": "2027-01-01T21:58:28.632259+00:00"
+    "last_nonzero": "2027-01-01T23:43:37.677203+00:00",
+    "zero_since": "2027-01-01T23:46:16.273368+00:00"
   },
   "ShBarcelona": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T22:48:02.107435+00:00",
-    "zero_since": "2027-01-01T22:50:07.683203+00:00"
+    "last_nonzero": "2027-01-02T00:35:53.450855+00:00",
+    "zero_since": null
   },
   "aProperties": {
     "alerted_error": false,
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T23:41:41.570968+00:00",
+    "last_nonzero": "2027-01-02T00:35:41.192694+00:00",
     "zero_since": null
   },
   "pisos.com": {
@@ -76,7 +76,7 @@
     "alerted_zero": false,
     "error_since": null,
     "ever_nonzero": true,
-    "last_nonzero": "2027-01-01T23:42:43.526391+00:00",
+    "last_nonzero": "2027-01-02T00:36:32.799388+00:00",
     "zero_since": null
   }
 }
